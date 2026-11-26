@@ -5,7 +5,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Clawdock
+namespace AgyDock
 {
     // ElevenLabs, a voice in the cloud, for reading quick voice answers with your own API key.
     // Each sentence is one request (text in, 16-bit PCM out), so it plays while the next one is
@@ -70,7 +70,7 @@ namespace Clawdock
             var req = (HttpWebRequest)WebRequest.Create(Api + path);
             req.Method = method;
             req.Headers["xi-api-key"] = key;
-            req.UserAgent = "Clawdock";
+            req.UserAgent = "AgyDock";
             req.Timeout = 20000;
             req.ReadWriteTimeout = 20000;
             return req;
@@ -132,6 +132,6 @@ namespace Clawdock
         }
 
         // Keeps the old name: it seals the key already saved, and a new value couldn't open it.
-        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ClaudeNotch ElevenLabs key");
+        static readonly byte[] Entropy = Encoding.UTF8.GetBytes("OldNotch ElevenLabs key");
     }
 }

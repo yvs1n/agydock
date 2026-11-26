@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The notch: the quick voice chat, the minimized bar, and the text box.
     partial class NotchWindow
@@ -38,7 +38,7 @@ namespace Clawdock
             }
 
             youText.Text = now.Heard;
-            youText.Foreground = s.Listening ? Theme.Dim : Brushes.White; // still hearing you
+            youText.Foreground = s.Listening ? Theme.Dim : Theme.Text; // still hearing you
             youBubble.Visibility = now.Heard != "" ? Visibility.Visible : Visibility.Collapsed;
             string ck = now.Card == null ? "" : now.Card.Source;
             if (ck != cardKey) { cardKey = ck; cardHost.Child = now.Card == null ? null : CardView(now.Card, false); }
@@ -144,7 +144,7 @@ namespace Clawdock
                 mini.Margin = new Thickness(0);
             }
             Pulse(mini, pulse);
-            AutomationProperties.SetName(mini, "Clawdock: " + state.Title);
+            AutomationProperties.SetName(mini, "AgyDock: " + state.Title);
         }
 
 

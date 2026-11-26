@@ -2,10 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Recording your own shortcut: click Record, press the keys. While it's listening, the current
-    // shortcut is off, so pressing it can be recorded too instead of starting quick voice.
+    // Recording your own shortcut: click Record, press any single key or key combination. While it's
+    // listening, the current shortcut is off, so pressing it can be recorded too instead of starting quick voice.
     partial class SettingsWindow
     {
         TextBlock shortcutShown;
@@ -46,7 +46,7 @@ namespace Clawdock
         {
             recording = true;
             Hotkeys.Remove();
-            shortcutShown.Text = "Press the keys…";
+            shortcutShown.Text = "Press any key or combo…";
             shortcutShown.Foreground = p.Clay;
             recordButton.Content = "Cancel";
         }
@@ -73,7 +73,7 @@ namespace Clawdock
         void ShowHeldKeys()
         {
             string held = Hotkeys.DescribeModifiers(HeldModifiers());
-            shortcutShown.Text = held == "" ? "Press the keys…" : held + "…";
+            shortcutShown.Text = held == "" ? "Press any key or combo…" : held + "…";
         }
 
         void RecordKeyDown(object sender, KeyEventArgs e)
@@ -81,11 +81,11 @@ namespace Clawdock
             if (!recording) return;
             e.Handled = true;
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.Escape || key == Key.Tab) { StopRecording(); return; }
+            if (key == Key.Escape) { StopRecording(); return; }
 
             int vk = KeyInterop.VirtualKeyFromKey(key), mods = HeldModifiers();
             if (Hotkeys.IsModifier(vk)) { ShowHeldKeys(); return; }
-            if (!Hotkeys.CanUse(mods, vk)) { shortcutShown.Text = "Add Ctrl, Alt, Shift or Win"; return; }
+            if (!Hotkeys.CanUse(mods, vk)) { shortcutShown.Text = "Pick another key"; return; }
 
             s.CustomModifiers = mods;
             s.CustomKey = vk;

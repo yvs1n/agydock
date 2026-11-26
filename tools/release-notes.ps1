@@ -33,7 +33,7 @@ $notes
 
 ## Install
 
-Download ``Clawdock.exe`` and run it. It installs itself, and later updates install by themselves.
+Download ``AgyDock.exe`` and run it. It installs itself, and later updates install by themselves.
 
 The exe isn't code-signed yet, so if Windows SmartScreen warns you, choose **More info**, then **Run anyway**.
 
@@ -42,13 +42,13 @@ The exe isn't code-signed yet, so if Windows SmartScreen warns you, choose **Mor
 This exe was built by GitHub Actions from this tag. To confirm that, use the [GitHub CLI](https://cli.github.com):
 
 ``````powershell
-gh attestation verify Clawdock.exe --repo osam7a/clawdock
+gh attestation verify AgyDock.exe --repo yvs1n/agydock
 ``````
 
 Its SHA-256:
 
 ``````text
-$hash  Clawdock.exe
+$hash  AgyDock.exe
 ``````
 "@
 [IO.File]::WriteAllText($Out, ($text -replace "`r`n", "`n") + "`n", (New-Object Text.UTF8Encoding($false)))

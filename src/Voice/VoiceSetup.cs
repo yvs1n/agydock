@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // A new install gets quick voice's speech recognition and natural voice without a trip to the
     // settings. Until they arrive, Windows' own speech and voices are used. Each file is checked

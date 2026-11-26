@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Win32 calls shared by several parts of the app.
     static class Native
@@ -71,11 +71,18 @@ namespace Clawdock
             return map;
         }
 
-        // Claude's main window: the first visible, titled, unowned window of a claude.exe process.
-        public static IntPtr FindClaudeWindow()
+        // Antigravity or Antigravity main window: the first visible, titled, unowned window.
+        public static IntPtr FindAgyWindow()
         {
             var pids = new HashSet<uint>();
-            foreach (var p in Process.GetProcessesByName("claude")) { pids.Add((uint)p.Id); p.Dispose(); }
+            foreach (var name in new[] { "Antigravity", "antigravity", "agy", "agent" })
+            {
+                try
+                {
+                    foreach (var p in Process.GetProcessesByName(name)) { pids.Add((uint)p.Id); p.Dispose(); }
+                }
+                catch { }
+            }
             IntPtr found = IntPtr.Zero;
             EnumWindows((h, l) =>
             {
@@ -89,7 +96,7 @@ namespace Clawdock
             return found;
         }
 
-        public const ushort VK_RETURN = 0x0D, VK_CONTROL = 0x11, VK_SHIFT = 0x10, VK_MENU = 0x12, VK_SPACE = 0x20, VK_V = 0x56;
+        public const ushort VK_RETURN = 0x0D, VK_CONTROL = 0x11, VK_SHIFT = 0x10, VK_MENU = 0x12, VK_SPACE = 0x20, VK_A = 0x41, VK_V = 0x56;
         public const uint WM_SYSCOMMAND = 0x0112;
         public const int SC_MINIMIZE = 0xF020, SW_RESTORE = 9;
         const uint KEYEVENTF_KEYUP = 2, GW_OWNER = 4, TH32CS_SNAPPROCESS = 2;

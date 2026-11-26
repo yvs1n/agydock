@@ -9,7 +9,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The settings pages, except the voice page, which has its own file.
     partial class SettingsWindow
@@ -29,16 +29,16 @@ namespace Clawdock
             checkNow.Click += (a, b) => controller.Updater.CheckNow();
             Page("general", "General",
                 Card(
-                    Toggle("Start with Windows", "Clawdock starts when you sign in.", s.StartWithWindows, v => s.StartWithWindows = v),
-                    Toggle("Answer permission requests", "For Claude app sessions: allow or deny from the notch while you're away. Terminal sessions get a small notice instead and ask in the terminal.", s.ApproveFromNotch, v => s.ApproveFromNotch = v),
-                    Toggle("Show Claude's questions", "When a session ends with a question like \"Should I test it?\", answer from the notch. It presses the same button in Claude.", s.ShowQuestions, v => s.ShowQuestions = v)),
+                    Toggle("Start with Windows", "AgyDock starts when you sign in.", s.StartWithWindows, v => s.StartWithWindows = v),
+                    Toggle("Answer permission requests", "For Antigravity sessions: allow or deny from the notch while you're away. Terminal sessions get a small notice instead and ask in the terminal.", s.ApproveFromNotch, v => s.ApproveFromNotch = v),
+                    Toggle("Show Antigravity's questions", "When a session asks a question like \"Should I test it?\", answer from the notch.", s.ShowQuestions, v => s.ShowQuestions = v)),
                 Section("Updates"),
                 Card(
                     Toggle("Update automatically", "Checks GitHub for a new release every few hours and installs it when nothing's waiting on you.", s.AutoUpdate, v => s.AutoUpdate = v),
                     Row("Version", null, new StackPanel { Orientation = Orientation.Horizontal, Children = { updateStatus, checkNow } })),
-                Section("Claude Code hooks"),
+                Section("Antigravity hooks"),
                 Card(
-                    Toggle("Keep hooks installed", "Hooks tell the notch what sessions are doing. They're repaired every 5 minutes if something removes them.", s.KeepHooksInstalled, v => s.KeepHooksInstalled = v),
+                    Toggle("Keep hooks installed", "Optional lifecycle hooks for interactive approvals. Session tracking works automatically without hooks.", s.KeepHooksInstalled, v => s.KeepHooksInstalled = v),
                     Row("Status", null, new StackPanel { Orientation = Orientation.Horizontal, Children = { hookDot, hookStatus, repair } })));
         }
 
@@ -48,9 +48,9 @@ namespace Clawdock
             shortcutNote = new TextBlock { Foreground = p.Clay, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 10, 4, 0), Text = controller.ShortcutError ?? "" };
             Page("shortcut", "Shortcut",
                 Card(
-                    Row("Start talking to Claude with", "The Copilot key works on most new keyboards.",
+                    Row("Start talking to Antigravity with", "The Copilot key works on most new keyboards.",
                         Combo(new[] { "copilot", "Copilot key", "custom", "My own shortcut", "off", "No shortcut" }, s.Shortcut, v => { s.Shortcut = v; StopRecording(); recordButton.IsEnabled = v == "custom"; })),
-                    Row("My own shortcut", "Click Record, then press the keys. Use Ctrl, Alt, Shift or Win with another key, or a function key.", recorder)),
+                    Row("My own shortcut", "Click Record, then press any single key or key combination.", recorder)),
                 shortcutNote);
         }
 
@@ -68,6 +68,7 @@ namespace Clawdock
             offset.ValueChanged += (a, b) => { s.EdgeOffset = offset.Value; Changed(); };
             Page("notch", "Notch",
                 PreviewCard(),
+                MascotSwitcher(),
                 Card(
                     Row("Style", null, Combo(new[]
                     {
@@ -91,14 +92,14 @@ namespace Clawdock
                     Row("Show the notch", null, Combo(new[]
                     {
                         "smart", "When something's going on",
-                        "away", "Whenever I'm not in Claude",
-                        "alerts", "Only when Claude needs me",
+                        "away", "Whenever I'm not in Antigravity",
+                        "alerts", "Only when Antigravity needs me",
                     }, s.ShowWhen, v => s.ShowWhen = v)),
-                    Row("Hiding it with × lasts", null, Combo(new[] { "return", "Until I go back to Claude", "15m", "15 minutes", "1h", "1 hour" }, s.DismissFor, v => s.DismissFor = v)),
+                    Row("Hiding it with × lasts", null, Combo(new[] { "return", "Until I go back to Antigravity", "15m", "15 minutes", "1h", "1 hour" }, s.DismissFor, v => s.DismissFor = v)),
                     Row("Keep \"Done\" on the notch for", null, Combo(new[] { "5", "5 seconds", "12", "12 seconds", "30", "30 seconds", "60", "1 minute" },
                         s.FinishedSeconds.ToString(), v => s.FinishedSeconds = int.Parse(v))),
                     Toggle("Show over fullscreen apps", "Games, videos and presentations. When off, permission requests wait and appear once you leave the fullscreen app.", s.ShowOverFullscreen, v => s.ShowOverFullscreen = v)),
-                Hint("\"When something's going on\" means a session is working, just finished or needs you, or Claude is minimized. \"Only when Claude needs me\" is permission requests, questions and voice."));
+                Hint("\"When something's going on\" means a session is working, just finished or needs you, or Antigravity is minimized. \"Only when Antigravity needs me\" is permission requests, questions and voice."));
         }
     }
 }

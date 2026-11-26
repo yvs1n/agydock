@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Follows Claude Code sessions through the hook events the notch receives:
+    // Follows Antigravity sessions through the hook events the notch receives:
     //   UserPromptSubmit / Stop       -> a turn started / finished (working time)
     //   PostToolUse on the task tools -> the task list (done vs. left)
     //   SessionEnd                    -> forget the session
@@ -83,6 +83,8 @@ namespace Clawdock
             switch (ev)
             {
                 case "UserPromptSubmit":
+                case "PreInvocation":
+                case "SessionStart":
                     s.Busy = true;
                     s.TurnStart = now;
                     // A turn's plan starts over, but TaskCreate tasks belong to the session: keep the open ones.
@@ -101,6 +103,7 @@ namespace Clawdock
                     break;
 
                 case "PermissionRequest":
+                case "PreToolUse":
                 case "Notification":
                     if (isNew) { s.Busy = true; s.TurnStart = now; }
                     break;
@@ -236,7 +239,7 @@ namespace Clawdock
             s.Items = items;
         }
 
-        // Newer Claude Code CLIs track tasks one at a time instead of with TodoWrite. The new
+        // Newer Antigravity CLIs track tasks one at a time instead of with TodoWrite. The new
         // task's id comes back in the tool's response; ids count up from 1, so if it can't be
         // read, the next number is a safe guess.
         static void AddTask(Session s, Dictionary<string, object> input, object response)

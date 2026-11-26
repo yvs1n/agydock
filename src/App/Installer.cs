@@ -1,21 +1,21 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Clawdock is a single exe. Run from anywhere, it copies itself to
-    // %LOCALAPPDATA%\Clawdock, registers itself to start with Windows (HKCU Run key),
-    // installs the Claude Code hooks, and starts the installed copy. A running older copy
+    // AgyDock is a single exe. Run from anywhere, it copies itself to
+    // %LOCALAPPDATA%\AgyDock, registers itself to start with Windows (HKCU Run key),
+    // installs the Antigravity hooks, and starts the installed copy. A running older copy
     // is asked to quit first, so running a new build is also how you update.
     static class Installer
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunValue = "Clawdock";
+        const string RunValue = "AgyDock";
 
-        public static readonly string InstalledExe = Path.Combine(Settings.DataDir, "Clawdock.exe");
+        public static readonly string InstalledExe = Path.Combine(Settings.DataDir, "AgyDock.exe");
 
         public static string CurrentExe
         {
@@ -53,7 +53,7 @@ namespace Clawdock
 
         static string ShortcutPath
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Clawdock.lnk"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AgyDock.lnk"); }
         }
 
         // A Start menu entry, so the app can be found and opened (it opens the settings when
@@ -69,7 +69,7 @@ namespace Clawdock
                 var lt = link.GetType();
                 lt.InvokeMember("TargetPath", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { InstalledExe });
                 lt.InvokeMember("WorkingDirectory", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { Settings.DataDir });
-                lt.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { "Clawdock" });
+                lt.InvokeMember("Description", System.Reflection.BindingFlags.SetProperty, null, link, new object[] { "AgyDock" });
                 lt.InvokeMember("Save", System.Reflection.BindingFlags.InvokeMethod, null, link, null);
             }
             catch (Exception e) { Log.Write("Couldn't add the Start menu entry: " + e.Message); }
@@ -90,7 +90,7 @@ namespace Clawdock
             SetStartWithWindows(false);
             RemoveOldStartupEntries();
             try { File.Delete(ShortcutPath); } catch { }
-            foreach (string old in new[] { "ClaudeNotch", "Wrenlet" })
+            foreach (string old in new[] { "OldNotch", "Wrenlet" })
                 try { if (Directory.Exists(LegacyDir(old))) Directory.Delete(LegacyDir(old), true); } catch { }
             try
             {
@@ -120,13 +120,14 @@ namespace Clawdock
             catch (Exception e) { Log.Write("Could not change the startup entry: " + e.Message); }
         }
 
-        // ---- the app's earlier names: Claude Notch, and before that Wrenlet ---
+        // ---- the app's earlier names: Antigravity Notch, and before that Wrenlet ---
 
         static string LegacyDir(string name) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), name); }
 
         public static void MigrateLegacy()
         {
-            MigrateFrom("ClaudeNotch", "Claude Notch.lnk");
+            
+            MigrateFrom("OldNotch", "Antigravity Notch.lnk");
             MigrateFrom("Wrenlet", "Wrenlet.lnk");
         }
 
@@ -139,8 +140,8 @@ namespace Clawdock
             try
             {
                 if (!Directory.Exists(dir)) return;
-                string marker = Path.Combine(dir, "moved-to-clawdock");
-                string markerBefore = Path.Combine(dir, "moved-to-claudenotch");
+                string marker = Path.Combine(dir, "moved-to-agydock");
+                string markerBefore = Path.Combine(dir, "moved-to-agentnotch");
                 if (File.Exists(markerBefore) && !File.Exists(marker)) marker = markerBefore;
                 if (File.Exists(marker))
                 {
@@ -161,14 +162,14 @@ namespace Clawdock
                 using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
                     if (key.GetValue(oldName) != null) key.DeleteValue(oldName);
                 try { File.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), shortcut)); } catch { }
-                MoveVoiceHistory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects"), oldName);
+                MoveVoiceHistory(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".agent", "projects"), oldName);
                 File.WriteAllText(marker, "");
                 Log.Write("Moved the " + oldName + " install here.");
             }
             catch (Exception e) { Log.Write("Couldn't move the " + oldName + " install: " + e.Message); }
         }
 
-        // Claude Code files a conversation under its folder's path, and quick voice's folder just
+        // Antigravity files a conversation under its folder's path, and quick voice's folder just
         // moved. Its history moves too, so its saved chat can still be resumed. Only this app's own.
         internal static void MoveVoiceHistory(string projects, string oldName)
         {
@@ -176,7 +177,7 @@ namespace Clawdock
             if (!Directory.Exists(projects)) return;
             foreach (string dir in Directory.GetDirectories(projects, "*" + ending))
             {
-                string target = dir.Substring(0, dir.Length - ending.Length) + "-Clawdock-voice";
+                string target = dir.Substring(0, dir.Length - ending.Length) + "-AgyDock-voice";
                 try { if (!Directory.Exists(target)) MoveWithRetry(dir, target); }
                 catch (Exception e) { Log.Write("Couldn't move quick voice's history: " + e.Message); }
             }
@@ -200,7 +201,7 @@ namespace Clawdock
         static void RemoveOldStartupEntries()
         {
             string startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-            foreach (string name in new[] { "ClaudeNotch.lnk", "CopilotToClaude.lnk" })
+            foreach (string name in new[] { "OldNotch.lnk", "CopilotToAgy.lnk" })
                 try { File.Delete(Path.Combine(startup, name)); } catch { }
         }
 
@@ -213,11 +214,12 @@ namespace Clawdock
             if (!HookServer.IsRunning()) return;
 
             // Still there: end it. This can also end a hook that is waiting on a permission
-            // answer; Claude Code then just shows its own prompt.
+            // answer; Antigravity then just shows its own prompt.
             int me = Process.GetCurrentProcess().Id;
-            foreach (var p in Process.GetProcessesByName("Clawdock"))
-                if (p.Id != me)
-                    try { if (!p.WaitForExit(1000)) p.Kill(); } catch { }
+            foreach (string procName in new[] { "AgyDock" })
+                foreach (var p in Process.GetProcessesByName(procName))
+                    if (p.Id != me)
+                        try { if (!p.WaitForExit(1000)) p.Kill(); } catch { }
         }
 
         // Copies over the target. A hook from an open session may be running the old exe, which can't

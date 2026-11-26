@@ -5,17 +5,23 @@ using System.Globalization;
 using System.Text;
 using System.Web.Script.Serialization;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Small JSON helpers on top of JavaScriptSerializer: safe parsing into plain
     // dictionaries/lists, readable two-space-indented output (for files people edit by
-    // hand, like ~/.claude/settings.json), and typed lookups for hook payloads.
+    // hand, like ~/.agent/settings.json), and typed lookups for hook payloads.
     static class Json
     {
         public static Dictionary<string, object> ParseObject(string json)
         {
             var js = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
             return js.DeserializeObject(json) as Dictionary<string, object>;
+        }
+
+        public static object Parse(string json)
+        {
+            var js = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
+            return js.DeserializeObject(json);
         }
 
         public static string Pretty(string compactJson)

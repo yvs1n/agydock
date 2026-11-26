@@ -3,28 +3,28 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Windows;
 
-namespace Clawdock
+namespace AgyDock
 {
     static class Program
     {
-        //   Clawdock.exe              install (if needed) and run; if already running, open settings
-        //   Clawdock.exe --here       run from where it is, without installing (for testing builds)
-        //   Clawdock.exe --settings   open the settings of the running copy
-        //   Clawdock.exe --update     install this downloaded update, without any messages (see Updater)
-        //   Clawdock.exe --uninstall  remove the app, its hooks and its startup entry
-        //   Clawdock.exe --hook       what Claude Code's hooks run (see HookServer)
-        //   Clawdock.exe --demo       preview the notch's states without touching Claude (--demo quick: just quick voice; --demo cards: each kind of card)
+        //   AgyDock.exe              install (if needed) and run; if already running, open settings
+        //   AgyDock.exe --here       run from where it is, without installing (for testing builds)
+        //   AgyDock.exe --settings   open the settings of the running copy
+        //   AgyDock.exe --update     install this downloaded update, without any messages (see Updater)
+        //   AgyDock.exe --uninstall  remove the app, its hooks and its startup entry
+        //   AgyDock.exe --hook       what Antigravity's hooks run (see HookServer)
+        //   AgyDock.exe --demo       preview the notch's states without touching Antigravity (--demo quick: just quick voice; --demo cards: each kind of card)
         [STAThread]
         static void Main(string[] args)
         {
             string mode = args.Length > 0 ? args[0].ToLowerInvariant() : "";
-            if (mode == "--hook") { HookServer.RunHookClient(false); return; }
-            if (mode == "--voice-hook") { HookServer.RunHookClient(true); return; }
+            if (mode == "--hook") { HookServer.RunHookClient(args.Length > 1 ? args[1] : "", false); return; }
+            if (mode == "--voice-hook") { HookServer.RunHookClient("PreToolUse", true); return; }
             if (mode == "--demo") { Demo(args.Length > 1 ? args[1] : ""); return; }
             if (mode == "--uninstall")
             {
                 Installer.Uninstall();
-                MessageBox.Show("Clawdock has been removed.", "Clawdock");
+                MessageBox.Show("AgyDock has been removed.", "AgyDock");
                 return;
             }
 
@@ -35,7 +35,7 @@ namespace Clawdock
             if (mode != "--here" && mode != "--settings" && !Installer.IsInstalledCopy)
             {
                 if (!Installer.InstallAndLaunch(settings) && mode != "--update") // an update just tries again later
-                    MessageBox.Show("Clawdock couldn't install itself. See " + Log.FilePath, "Clawdock", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show("AgyDock couldn't install itself. See " + Log.FilePath, "AgyDock", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -64,7 +64,7 @@ namespace Clawdock
             }
         }
 
-        // Preview the notch's states without touching Claude (about 40 seconds).
+        // Preview the notch's states without touching Antigravity (about 40 seconds).
         static void Demo(string only)
         {
             bool quickOnly = only == "quick" || only == "cards";
@@ -72,12 +72,12 @@ namespace Clawdock
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var notch = new NotchWindow(new Settings { Transient = true });
             var now = DateTime.Now;
-            var working = new SessionInfo { Id = "a", Name = "CoPilot key launcher", Cwd = @"C:\Users\you\Clawdock", Desktop = true, Busy = true, Done = 1, Total = 5 };
+            var working = new SessionInfo { Id = "a", Name = "CoPilot key launcher", Cwd = @"C:\Users\you\AgyDock", Desktop = true, Busy = true, Done = 1, Total = 5 };
             var cli = new SessionInfo { Id = "b", Name = "api refactor", Cwd = @"C:\code\api", Busy = true, Done = 0, Total = 3 };
             var idle = new SessionInfo { Id = "c", Name = "docs", Cwd = @"C:\code\docs" };
             var all = new List<SessionInfo> { working, cli, idle };
 
-            var demoPending = new HookServer.Pending { FullDetail = "Command: git push origin main\n\nDescription: Push the commits\n\nFolder: C:\\code\\Clawdock" };
+            var demoPending = new HookServer.Pending { FullDetail = "Command: git push origin main\n\nDescription: Push the commits\n\nFolder: C:\\code\\AgyDock" };
             var demoQuestion = new Question();
             int step = quickOnly ? 299 : 0;
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -90,8 +90,8 @@ namespace Clawdock
                 NotchState st = null;
                 if (step < 140) st = new NotchState { Visible = step > 5, Kind = "session", Title = working.Name, Busy = true, Done = working.Done, Total = 5, Detail = "Working " + SessionTracker.Clock(t) + " · " + working.Done + " done · " + (5 - working.Done) + " left", Sessions = all };
                 else if (step < 220) st = new NotchState { Visible = true, Kind = "voice", Muted = step > 175 && step < 195, VoiceStarted = now.AddSeconds(14), Sessions = all };
-                else if (step < 260) st = new NotchState { Visible = true, Kind = "alert", Title = "Allow Bash? · Clawdock", Detail = "Bash: git push origin main", Pending = demoPending, Owner = demoPending, Choices = new List<string> { "Deny", "Allow" }, Primary = 1, Sessions = all };
-                else if (step < 300) st = new NotchState { Visible = true, Kind = "question", Title = "Claude asks · " + working.Name, Detail = "Should I test approve-from-notch with a real Claude Code CLI session?", Owner = demoQuestion, Choices = new List<string> { "Not now", "Yes, test it" }, Primary = 1, Sessions = all };
+                else if (step < 260) st = new NotchState { Visible = true, Kind = "alert", Title = "Allow Bash? · AgyDock", Detail = "Bash: git push origin main", Pending = demoPending, Owner = demoPending, Choices = new List<string> { "Deny", "Allow" }, Primary = 1, Sessions = all };
+                else if (step < 300) st = new NotchState { Visible = true, Kind = "question", Title = "Antigravity asks · " + working.Name, Detail = "Should I test approve-from-notch with a real Antigravity CLI session?", Owner = demoQuestion, Choices = new List<string> { "Not now", "Yes, test it" }, Primary = 1, Sessions = all };
                 else if (cardsOnly && step < 300 + DemoCards.Length * 40) st = DemoCard(step - 300);
                 else if (cardsOnly && step < 310 + DemoCards.Length * 40) st = new NotchState { Visible = false };
                 else if (cardsOnly) { app.Shutdown(); return; }
@@ -129,7 +129,7 @@ namespace Clawdock
         {
             int n = i / 40;
             var a = DemoCards[n];
-            var st = new NotchState { Visible = true, Kind = "quick", Title = "Claude", QuickMinimized = n >= DemoCards.Length - 2 };
+            var st = new NotchState { Visible = true, Kind = "quick", Title = "Antigravity", QuickMinimized = n >= DemoCards.Length - 2 };
             if (n > 0 && n < 5) st.QuickHistory.Add(new QuickTurn { Heard = DemoCards[n - 1][0], Text = QuickVoice.Display(DemoCards[n - 1][1]), Card = QuickVoice.ParseCard(DemoCards[n - 1][1]) });
             st.QuickNow = new QuickTurn { Heard = a[0], Text = QuickVoice.Display(a[1]), Card = QuickVoice.ParseCard(a[1]) };
             if (st.QuickMinimized) st.Title = "Ready";
@@ -137,7 +137,7 @@ namespace Clawdock
         }
 
         // Quick voice in the demo: a question answered with a value card, then a follow-up
-        // answered with a list (the answers stream in, card first, like Claude sends them), then
+        // answered with a list (the answers stream in, card first, like Antigravity sends them), then
         // another question with the conversation minimized to the small bar.
         static NotchState DemoQuick(int i)
         {
@@ -187,7 +187,7 @@ namespace Clawdock
             {
                 string sofar = a.Substring(0, Math.Min(a.Length, (j - 34) * 20));
                 st.Answering = st.Busy = st.Speaking = true;
-                st.Title = sofar.Length < a.Length ? "Speaking" : "Claude";
+                st.Title = sofar.Length < a.Length ? "Speaking" : "Antigravity";
                 st.QuickNow = new QuickTurn { Heard = q, Text = QuickVoice.Display(sofar), Card = QuickVoice.ParseCard(sofar) };
             }
             return st;

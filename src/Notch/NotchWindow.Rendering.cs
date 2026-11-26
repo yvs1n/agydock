@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The notch: what it looks like for the current state.
     partial class NotchWindow
@@ -57,7 +57,7 @@ namespace Clawdock
             if (size != sizeNow)
             {
                 sizeNow = size;
-                var grow = new DoubleAnimation(size, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+                var grow = new DoubleAnimation(size, TimeSpan.FromMilliseconds(Theme.EnterMs)) { EasingFunction = Theme.EaseEnter };
                 sizing.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
                 sizing.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
             }
@@ -165,8 +165,8 @@ namespace Clawdock
             Animate(card, WidthProperty, w, 220);
             if (s.Kind == "question" || quick) header.Height = double.NaN; // the text may wrap: fit it
             else header.Height = Compact ? 30 : s.Kind == "session" || alert ? (hasTasks ? 54 : 56) : 38;
-            header.Margin = s.Kind == "question" || quick ? (Compact || minimized ? new Thickness(0, 7, 0, 7) : new Thickness(0, 10, 0, 6)) : new Thickness(0);
-            double r = Compact ? 14 : 18;
+            header.Margin = s.Kind == "question" || quick ? (Compact || minimized ? new Thickness(0, 10, 0, 8) : new Thickness(0, 14, 0, 10)) : new Thickness(0, Compact ? 4 : 6, 0, Compact ? 4 : 6);
+            double r = Compact ? 16 : 20;
             switch (settings.Edge)
             {
                 case "bottom": card.CornerRadius = new CornerRadius(r, r, 0, 0); break;
@@ -188,13 +188,11 @@ namespace Clawdock
                 slide.X = 0; slide.Y = 0;
                 if (shown) { if (horizontalSlide) slide.X = sign * away; else slide.Y = sign * away; }
 
-                var move = new DoubleAnimation(shown ? 0 : sign * away, TimeSpan.FromMilliseconds(shown ? 320 : 200))
+                var move = new DoubleAnimation(shown ? 0 : sign * away, TimeSpan.FromMilliseconds(shown ? Theme.EnterMs : Theme.ExitMs))
                 {
-                    EasingFunction = shown
-                        ? (IEasingFunction)new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut }
-                        : new CubicEase { EasingMode = EasingMode.EaseIn },
+                    EasingFunction = shown ? Theme.EaseEnter : Theme.EaseExit,
                 };
-                var fade = new DoubleAnimation(shown ? 1 : 0, TimeSpan.FromMilliseconds(shown ? 200 : 180));
+                var fade = new DoubleAnimation(shown ? 1 : 0, TimeSpan.FromMilliseconds(shown ? 200 : Theme.ExitMs));
                 fade.Completed += (s2, e) => { if (!shown) { Hide(); hover = false; } };
                 slide.BeginAnimation(prop, move);
                 holder.BeginAnimation(OpacityProperty, fade);
@@ -228,8 +226,8 @@ namespace Clawdock
 
         double CardWidth(string kind)
         {
-            if (Compact) return kind == "quick" ? 460 : kind == "question" ? 380 : kind == "alert" ? 360 : kind == "session" ? 380 : kind == "voice" ? 280 : 150;
-            return kind == "quick" ? 460 : kind == "question" ? 380 : kind == "alert" ? 360 : kind == "session" ? 340 : kind == "voice" ? 280 : 150;
+            if (Compact) return kind == "quick" ? 500 : kind == "question" ? 420 : kind == "alert" ? 390 : kind == "session" ? 390 : kind == "voice" ? 310 : 150;
+            return kind == "quick" ? 500 : kind == "question" ? 420 : kind == "alert" ? 390 : kind == "session" ? 370 : kind == "voice" ? 310 : 150;
         }
 
 

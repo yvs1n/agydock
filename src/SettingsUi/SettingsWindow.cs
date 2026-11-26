@@ -9,10 +9,10 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Everything you can change about Clawdock. Edits a copy of the settings; nothing
-    // takes effect until Save. Styled like the Claude app, light or dark to match Windows.
+    // Everything you can change about AgyDock. Edits a copy of the settings; nothing
+    // takes effect until Save. Styled like the Antigravity app, light or dark to match Windows.
     partial class SettingsWindow : Window
     {
         public event Action<Settings> Saved;
@@ -22,6 +22,7 @@ namespace Clawdock
         readonly Palette p = Palette.Current();
         TextBlock hookStatus, shortcutNote;
         readonly TextBlock pageTitle, unsaved;
+        Mascot brandMascot;
         Ellipse hookDot;
         readonly ScrollViewer scroller;
         readonly Dictionary<string, FrameworkElement> pages = new Dictionary<string, FrameworkElement>();
@@ -37,7 +38,7 @@ namespace Clawdock
         {
             s = settings;
             this.controller = controller;
-            Title = "Clawdock settings";
+            Title = "AgyDock settings";
             Width = 820;
             Height = 620;
             MinWidth = 680;
@@ -65,23 +66,23 @@ namespace Clawdock
             nav.Children.Add(NavItem("when", "When it shows", ""));
 
             var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(22, 22, 12, 22) };
-            var mascot = new Mascot(2.0) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            brand.Children.Add(mascot);
+            brandMascot = new Mascot(2.0, s.Mascot) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            brand.Children.Add(brandMascot);
             brand.Children.Add(new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
-                    new TextBlock { Text = "Clawdock", FontFamily = p.Serif, FontSize = 17, Foreground = p.Text },
+                    new TextBlock { Text = "AgyDock", FontFamily = p.Serif, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = p.Text },
                     new TextBlock { Text = "Settings", FontSize = 12, Foreground = p.Sub },
                 }
             });
 
-            var uninstall = new Button { Content = "Uninstall Clawdock…", Style = (Style)Resources["Link"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(18, 0, 12, 16) };
+            var uninstall = new Button { Content = "Uninstall AgyDock…", Style = (Style)Resources["Link"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(18, 0, 12, 16) };
             uninstall.Click += (a, b) =>
             {
-                if (MessageBox.Show(this, "Remove Clawdock, its Claude Code hooks and its startup entry?\n\nYour other Claude Code settings are left as they are.",
-                    "Uninstall Clawdock", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                if (MessageBox.Show(this, "Remove AgyDock, its Antigravity hooks and its startup entry?\n\nYour other Antigravity settings are left as they are.",
+                    "Uninstall AgyDock", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
                 {
                     Close();
                     controller.Uninstall();
@@ -96,7 +97,7 @@ namespace Clawdock
             side.Children.Add(nav);
 
             // ---- Content and footer
-            pageTitle = new TextBlock { FontFamily = p.Serif, FontSize = 26, Foreground = p.Text, Margin = new Thickness(36, 28, 36, 14) };
+            pageTitle = new TextBlock { FontFamily = p.Serif, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = p.Text, Margin = new Thickness(32, 28, 32, 16) };
             scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
 
             unsaved = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Hidden };
@@ -108,7 +109,7 @@ namespace Clawdock
             Closing += (a, b) =>
             {
                 if (!dirty) return;
-                var answer = MessageBox.Show(this, "Save your changes before closing?", "Clawdock settings", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                var answer = MessageBox.Show(this, "Save your changes before closing?", "AgyDock settings", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
                 if (answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !Save())) b.Cancel = true;
             };
             var footer = new DockPanel { LastChildFill = false, Margin = new Thickness(36, 12, 28, 14) };
@@ -183,9 +184,9 @@ namespace Clawdock
                 case HookInstaller.State.Installed: hookStatus.Text = "Installed"; hookDot.Fill = Theme.Green; break;
                 case HookInstaller.State.Missing: hookStatus.Text = "Not installed"; hookDot.Fill = p.Sub; break;
                 case HookInstaller.State.Outdated: hookStatus.Text = "Out of date"; hookDot.Fill = Theme.Amber; break;
-                default: hookStatus.Text = "settings.json isn't valid JSON"; hookDot.Fill = p.Clay; break;
+                default: hookStatus.Text = "hooks.json isn't valid JSON"; hookDot.Fill = p.Clay; break;
             }
-            hookStatus.ToolTip = "~/.claude/settings.json";
+            hookStatus.ToolTip = "~/.gemini/config/hooks.json";
         }
     }
 }

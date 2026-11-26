@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // One question and its answer, as the notch shows them.
     class QuickTurn
@@ -21,7 +21,7 @@ namespace Clawdock
         public List<string> Notes = new List<string>(); // what it asked permission for, and what came of it
     }
 
-    // The key fact of an answer, shown big. Claude sends it as <card>{json}</card> before the
+    // The key fact of an answer, shown big. Antigravity sends it as <card>{json}</card> before the
     // spoken answer. Kind is one of:
     //   value    one figure ("$1,249") with a label and a note; optionally a change ("+2.4%") and
     //            a progress bar (0 to 1)

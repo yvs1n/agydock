@@ -5,9 +5,9 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Ties everything together: watches Claude and the sessions, handles hook events and
+    // Ties everything together: watches Antigravity and the sessions, handles hook events and
     // permission requests, decides what the notch shows and when, and reacts to the shortcut,
     // the notch, the tray icon and the settings window.
     partial class Controller
@@ -19,7 +19,7 @@ namespace Clawdock
         class Alert { public string SessionId, Title, Detail; public bool Terminal; public DateTime At, SeenAt; }
 
         readonly Settings settings;
-        readonly ClaudeWatcher watcher = new ClaudeWatcher();
+        readonly AgyWatcher watcher = new AgyWatcher();
         readonly SessionScanner scanner = new SessionScanner();
         readonly SessionHub hub = new SessionHub();
         readonly HookServer server = new HookServer();
@@ -46,7 +46,7 @@ namespace Clawdock
             this.settings = settings;
             hub.FinishedFor = TimeSpan.FromSeconds(settings.FinishedSeconds);
             notch = new NotchWindow(settings);
-            tray = new TrayIcon();
+            tray = new TrayIcon(settings.Mascot);
             quick = new QuickVoice(settings) { HookExe = HookExe, KeepOpen = () => notch.Hovering || quick.Typing, Persist = () => settings.QuickMinimized };
             quick.Changed += Refresh;
             Updater = new Updater(settings, CalmForUpdate);
@@ -65,8 +65,8 @@ namespace Clawdock
             notch.Quit += Quit;
 
             tray.OpenSettings += OpenSettings;
-            tray.AskClaude += () => PromptSender.OpenQuickEntry(settings.NewChatLink);
-            tray.RepairHooks += () => { tray.Balloon(RepairHooks() ? "Claude Code hooks are installed." : "Couldn't update ~/.claude/settings.json. See the log."); };
+            tray.AskAgy += () => PromptSender.OpenQuickEntry(settings.NewChatLink);
+            tray.RepairHooks += () => { tray.Balloon(RepairHooks() ? "Antigravity hooks are installed." : "Couldn't update ~/.gemini/config/hooks.json. See the log."); };
             tray.Quit += Quit;
 
             PromptSender.Failed += msg => tray.Balloon(msg);
@@ -82,10 +82,12 @@ namespace Clawdock
             Hotkeys.Pressed += OnShortcut;
             Hotkeys.DoublePressed += OnShortcutTwice;
             notch.SendTyped += text => quick.SendTyped(text);
-            notch.OpenChat += () => quick.OpenInClaude();
+            notch.OpenChat += () => quick.OpenInAgy();
             quick.LiveSessions = LiveSessions;
             quick.SessionMessageWanted += OnSessionMessageWanted;
             quick.NewProjectWanted += OnNewProjectWanted;
+            quick.OpenChatWanted += OnOpenChatWanted;
+            quick.TypeChatWanted += OnTypeChatWanted;
             Hotkeys.Escape += OnEscape;
 
             refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -107,8 +109,14 @@ namespace Clawdock
             watcher.Start();
             ShortcutError = Hotkeys.Apply(settings);
             if (ShortcutError != null) tray.Balloon(ShortcutError);
-            if (settings.VoiceMode == "quick") { QuickVoice.EnsureSkill(); SessionArchive.RefreshSoon(QuickVoice.Folder); }
-            KeepHooks();
+            if (settings.VoiceMode == "quick")
+            {
+                QuickVoice.EnsureSkill();
+                SessionArchive.RefreshSoon(QuickVoice.Folder);
+                quick.WarmUp();
+            }
+            if (settings.KeepHooksInstalled) KeepHooks();
+            else if (Installer.IsInstalledCopy) HookInstaller.Uninstall();
             refreshTimer.Start();
             hookTimer.Start();
             Updater.Start();
@@ -151,14 +159,15 @@ namespace Clawdock
             hub.FinishedFor = TimeSpan.FromSeconds(settings.FinishedSeconds);
             ShortcutError = Hotkeys.Apply(settings);
             notch.ApplySettings();
+            tray.SetMascot(settings.Mascot);
             if (Installer.IsInstalledCopy) Installer.SetStartWithWindows(settings.StartWithWindows);
             if (settings.KeepHooksInstalled) KeepHooks();
             else if (hooksWere) HookInstaller.Uninstall();
             if (!settings.ApproveFromNotch)
                 foreach (var p in pending.ToArray())
                     if (!QuickVoice.IsVoiceFolder(p.Cwd)) HandBack(p);
-            if (settings.VoiceMode == "quick") QuickVoice.EnsureSkill();
-            if (settings.VoiceMode == "quick" && settings.QuickEngine == "local") MicRecorder.WarmUp();
+            if (settings.VoiceMode == "quick") { QuickVoice.EnsureSkill(); quick.WarmUp(); }
+            if (settings.QuickEngine == "local") MicRecorder.WarmUp();
             quick.SettingsChanged();
             Refresh();
         }
@@ -226,14 +235,15 @@ namespace Clawdock
         {
             switch (key)
             {
-                case "command": return "Command";
+                case "command": case "CommandLine": return "Command";
                 case "description": return "Description";
-                case "file_path": return "File";
-                case "old_string": return "Replace";
-                case "new_string": return "With";
-                case "content": return "Contents";
+                case "file_path": case "Path": return "File";
+                case "old_string": case "Target": return "Replace";
+                case "new_string": case "Replacement": return "With";
+                case "content": case "Content": return "Contents";
                 case "url": return "URL";
                 case "prompt": return "Prompt";
+                case "query": return "Query";
                 default: return key;
             }
         }
@@ -241,7 +251,10 @@ namespace Clawdock
         internal static string DescribeTool(string tool, Dictionary<string, object> input)
         {
             string what = Json.Str(input, "command");
+            if (what == "") what = Json.Str(input, "CommandLine");
             if (what == "") what = Json.Str(input, "file_path");
+            if (what == "") what = Json.Str(input, "Path");
+            if (what == "") what = Json.Str(input, "query");
             if (what == "") what = Json.Str(input, "url");
             if (what == "") what = Json.Str(input, "description");
             what = what.Replace("\r", " ").Replace("\n", " ");

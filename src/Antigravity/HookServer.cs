@@ -10,29 +10,35 @@ using System.Text;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // The local channel between Claude Code's hooks (and later launches of the exe) and the
+    // The local channel between Antigravity's lifecycle hooks (and later launches of the exe) and the
     // running notch.
     //
     // A named pipe that only the current Windows user can open (network clients are refused
     // outright). Each connection sends two length-prefixed UTF-8 frames: a kind, then a body.
     //   "hook"       a hook event; the hook process exits right away
-    //   "hook-wait"  a PermissionRequest; the hook process waits for one reply frame, which it
-    //                prints as the hook's output (allow / deny), or "{}" for no decision
+    //   "hook-wait"  a PreToolUse / PermissionRequest; the hook process waits for one reply frame,
+    //                which it prints to stdout (allow / deny / {}), or "{}" for no decision
     //   "cmd"        "settings" or "quit", from a second launch of the exe
     class HookServer
     {
-        public const string MutexName = "Local\\Clawdock";
-        public static readonly string PipeName = "Clawdock-" + WindowsIdentity.GetCurrent().User.Value;
+        public const string MutexName = "Local\\AgyDock";
+        public static readonly string PipeName = "AgyDock-" + WindowsIdentity.GetCurrent().User.Value;
         const int MaxFrame = 8 * 1024 * 1024;
 
-        public const string Allow = "{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"allow\"}}}";
-        public const string Deny = "{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"deny\",\"message\":\"Denied from Clawdock.\"}}}";
+        // Antigravity standard decision outputs
+        public const string Allow = "{\"decision\":\"allow\"}";
+        public const string Deny = "{\"decision\":\"deny\",\"reason\":\"Denied from AgyDock.\"}";
         public const string NoDecision = "{}";
-        // Quick voice approves its tools before they run (its background session has no prompt to answer).
-        public const string PreAllow = "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"Allowed from Clawdock.\"}}";
-        public const string PreDeny = "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Denied from Clawdock.\"}}";
+        public const string PreAllow = "{\"decision\":\"allow\"}";
+        public const string PreDeny = "{\"decision\":\"deny\",\"reason\":\"Denied from AgyDock.\"}";
+
+        // Legacy Antigravity outputs for backwards compatibility
+        public const string LegacyAllow = "{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"allow\"}}}";
+        public const string LegacyDeny = "{\"hookSpecificOutput\":{\"hookEventName\":\"PermissionRequest\",\"decision\":{\"behavior\":\"deny\",\"message\":\"Denied from AgyDock.\"}}}";
+        public const string LegacyPreAllow = "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"allow\",\"permissionDecisionReason\":\"Allowed from AgyDock.\"}}";
+        public const string LegacyPreDeny = "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Denied from AgyDock.\"}}";
 
         // Raised on the UI thread. Pending is set for a request that is waiting for an answer.
         public event Action<Dictionary<string, object>, Pending> HookReceived;
@@ -73,9 +79,9 @@ namespace Clawdock
         public static bool IsRunning()
         {
             Mutex m;
-            if (!Mutex.TryOpenExisting(MutexName, out m)) return false;
-            m.Dispose();
-            return true;
+            if (Mutex.TryOpenExisting(MutexName, out m)) { m.Dispose(); return true; }
+            if (Mutex.TryOpenExisting("Local\\AgyDock", out m)) { m.Dispose(); return true; }
+            return false;
         }
 
         public void Start(Dispatcher dispatcher)
@@ -136,15 +142,54 @@ namespace Clawdock
                 try { d = Json.ParseObject(body); } catch { d = null; }
                 if (d == null) { if (kind == "hook-wait") WriteFrame(pipe, NoDecision); return; }
 
+                // Normalize Antigravity fields to standard properties
+                string eventName = Json.Str(d, "hookEventName");
+                if (string.IsNullOrEmpty(eventName)) eventName = Json.Str(d, "hook_event_name");
+
+                string sessionId = Json.Str(d, "conversationId");
+                if (string.IsNullOrEmpty(sessionId)) sessionId = Json.Str(d, "session_id");
+                if (string.IsNullOrEmpty(sessionId)) sessionId = "default";
+                d["session_id"] = sessionId;
+                d["conversationId"] = sessionId;
+
+                string cwd = "";
+                var paths = d.ContainsKey("workspacePaths") ? d["workspacePaths"] as System.Collections.IList : null;
+                if (paths != null && paths.Count > 0 && paths[0] is string) cwd = (string)paths[0];
+                if (string.IsNullOrEmpty(cwd)) cwd = Json.Str(d, "cwd");
+                d["cwd"] = cwd;
+
+                string toolName = "";
+                Dictionary<string, object> toolInput = null;
+                var toolCall = Json.Obj(d, "toolCall");
+                if (toolCall != null)
+                {
+                    toolName = Json.Str(toolCall, "name");
+                    toolInput = Json.Obj(toolCall, "args");
+                }
+                if (string.IsNullOrEmpty(toolName)) toolName = Json.Str(d, "tool_name");
+                if (toolInput == null) toolInput = Json.Obj(d, "tool_input");
+
+                d["tool_name"] = toolName;
+                if (toolInput != null) d["tool_input"] = toolInput;
+                if (!string.IsNullOrEmpty(eventName))
+                {
+                    d["hook_event_name"] = eventName;
+                    d["hookEventName"] = eventName;
+                }
+
                 Pending pending = null;
                 if (kind == "hook-wait")
                 {
+                    bool isLegacy = body.IndexOf("\"PermissionRequest\"", StringComparison.Ordinal) >= 0 ||
+                                    body.IndexOf("\"hookSpecificOutput\"", StringComparison.Ordinal) >= 0;
                     pending = new Pending
                     {
                         Pipe = pipe,
-                        SessionId = Json.Str(d, "session_id"),
-                        Tool = Json.Str(d, "tool_name"),
-                        Cwd = Json.Str(d, "cwd"),
+                        SessionId = sessionId,
+                        Tool = toolName,
+                        Cwd = cwd,
+                        AllowReply = isLegacy ? LegacyAllow : Allow,
+                        DenyReply = isLegacy ? LegacyDeny : Deny,
                     };
                     keepOpen = true;
                     WatchForHangUp(pending);
@@ -159,8 +204,6 @@ namespace Clawdock
             finally { if (!keepOpen) try { pipe.Dispose(); } catch { } }
         }
 
-        // The hook goes away without an answer when Claude Code moves on (the prompt was
-        // answered in Claude, the turn was interrupted, or the hook timed out).
         void WatchForHangUp(Pending pending)
         {
             var buf = new byte[1];
@@ -182,21 +225,35 @@ namespace Clawdock
 
         // ---- client side ---------------------------------------------------
 
-        // `Clawdock.exe --hook`: forwards the hook JSON on stdin to the notch. For a
-        // PermissionRequest it waits for the notch's answer and prints it. `--voice-hook` (quick voice's
-        // PreToolUse) always waits. If the notch isn't
-        // running, it prints nothing, so Claude Code behaves as if there were no hook.
-        public static void RunHookClient(bool alwaysWait)
+        // `AgyDock.exe --hook [event]`: forwards hook JSON on stdin to the running notch.
+        // For PreToolUse or PermissionRequest, it waits for the notch's decision (allow / deny / {}).
+        public static void RunHookClient(string hookEvent, bool alwaysWait)
         {
             try
             {
                 string input = ReadStdin(MaxFrame);
                 if (input == null) return;
-                bool wait = alwaysWait || input.IndexOf("\"PermissionRequest\"", StringComparison.Ordinal) >= 0;
+
+                bool isLegacy = input.IndexOf("\"PermissionRequest\"", StringComparison.Ordinal) >= 0;
+                bool isPreTool = string.Equals(hookEvent, "PreToolUse", StringComparison.OrdinalIgnoreCase) ||
+                                 input.IndexOf("\"toolCall\"", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 input.IndexOf("\"PreToolUse\"", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool wait = alwaysWait || isLegacy || isPreTool;
+
+                // Inject event name if passed on CLI and missing from input payload
+                if (!string.IsNullOrEmpty(hookEvent) && input.IndexOf("\"hook_event_name\"", StringComparison.OrdinalIgnoreCase) < 0 &&
+                    input.IndexOf("\"hookEventName\"", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    int brace = input.IndexOf('{');
+                    if (brace >= 0)
+                    {
+                        input = input.Substring(0, brace + 1) + "\"hookEventName\":\"" + hookEvent + "\",\"hook_event_name\":\"" + hookEvent + "\"," + input.Substring(brace + 1);
+                    }
+                }
 
                 using (var pipe = Connect(500))
                 {
-                    if (Log.Verbose) Log.Write("Hook relay: connected=" + (pipe != null) + " wait=" + wait + " bytes=" + input.Length);
+                    if (Log.Verbose) Log.Write("Hook relay: connected=" + (pipe != null) + " wait=" + wait + " event=" + hookEvent + " bytes=" + input.Length);
                     if (pipe == null) return;
                     WriteFrame(pipe, wait ? "hook-wait" : "hook");
                     WriteFrame(pipe, input);
@@ -205,13 +262,14 @@ namespace Clawdock
 
                     string reply = ReadFrame(pipe);
                     if (Log.Verbose) Log.Write("Hook relay reply: " + (reply ?? "(none)"));
+                    var stdout = Console.OpenStandardOutput();
+                    byte[] bytes;
                     if (!string.IsNullOrEmpty(reply) && reply != NoDecision)
-                    {
-                        var stdout = Console.OpenStandardOutput();
-                        var bytes = new UTF8Encoding(false).GetBytes(reply);
-                        stdout.Write(bytes, 0, bytes.Length);
-                        stdout.Flush();
-                    }
+                        bytes = new UTF8Encoding(false).GetBytes(reply);
+                    else
+                        bytes = new UTF8Encoding(false).GetBytes(NoDecision);
+                    stdout.Write(bytes, 0, bytes.Length);
+                    stdout.Flush();
                 }
             }
             catch (Exception e) { Log.Write("Hook relay: " + e.Message); }
@@ -233,26 +291,32 @@ namespace Clawdock
             catch { return false; }
         }
 
-        // Connects and checks that the other end really is Clawdock (not some other
-        // program that took the pipe name first) before sending it anything.
         static NamedPipeClientStream Connect(int timeoutMs)
         {
-            var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut);
-            try
+            string userSid = WindowsIdentity.GetCurrent().User.Value;
+            foreach (string name in new[] { PipeName, "AgyDock-" + userSid })
             {
-                pipe.Connect(timeoutMs);
-                uint pid;
-                if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out pid)) throw new IOException();
-                using (var server = Process.GetProcessById((int)pid))
-                    if (!string.Equals(server.ProcessName, "Clawdock", StringComparison.OrdinalIgnoreCase)) throw new IOException();
-                return pipe;
+                var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut);
+                try
+                {
+                    pipe.Connect(timeoutMs);
+                    uint pid;
+                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out pid)) throw new IOException();
+                    using (var server = Process.GetProcessById((int)pid))
+                    {
+                        string pName = server.ProcessName;
+                        if (!string.Equals(pName, "AgyDock", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(pName, "AgyDock", StringComparison.OrdinalIgnoreCase))
+                            throw new IOException();
+                    }
+                    return pipe;
+                }
+                catch
+                {
+                    pipe.Dispose();
+                }
             }
-            catch (Exception e)
-            {
-                if (!(e is TimeoutException)) Log.Write("Pipe connect: " + e.GetType().Name + " " + e.Message);
-                pipe.Dispose();
-                return null;
-            }
+            return null;
         }
 
         static string ReadStdin(int limit)
@@ -263,10 +327,10 @@ namespace Clawdock
             int n;
             while ((n = stdin.Read(buf, 0, buf.Length)) > 0)
             {
-                if (ms.Length + n > limit) return null; // too big to be worth showing
+                if (ms.Length + n > limit) return null;
                 ms.Write(buf, 0, n);
             }
-            return Encoding.UTF8.GetString(ms.ToArray()).TrimStart('﻿'); // some callers add a byte-order mark
+            return Encoding.UTF8.GetString(ms.ToArray()).TrimStart('\uFEFF');
         }
 
         static void WriteFrame(Stream s, string text)

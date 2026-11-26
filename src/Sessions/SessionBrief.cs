@@ -6,10 +6,10 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Clawdock
+namespace AgyDock
 {
     // What quick voice knows about your other sessions: a snapshot written just before each
-    // question, which it reads when you ask about them. Everything comes from files Claude Code
+    // question, which it reads when you ask about them. Everything comes from files Antigravity
     // already keeps (the transcripts, shared for reading), so the sessions never notice.
     static class SessionBrief
     {
@@ -41,7 +41,7 @@ namespace Clawdock
         public static void Write(List<Entry> sessions, string folder)
         {
             var text = new StringBuilder();
-            text.Append("# Claude sessions as of " + DateTime.Now.ToString("h:mm tt", CultureInfo.InvariantCulture) + "\n\n");
+            text.Append("# Antigravity sessions as of " + DateTime.Now.ToString("h:mm tt", CultureInfo.InvariantCulture) + "\n\n");
             if (sessions.Count == 0) text.Append("No other sessions are running.\n");
             var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { };
             foreach (var s in sessions)
@@ -52,9 +52,59 @@ namespace Clawdock
                 Describe(text, s, d, detail);
                 File.WriteAllText(Path.Combine(folder, detail), DetailText(s, d), new UTF8Encoding(false));
             }
+            AppendAntigravityChats(text);
             File.WriteAllText(Path.Combine(folder, FileName), text.ToString(), new UTF8Encoding(false));
             foreach (string f in Directory.GetFiles(folder, DetailPrefix + "*.md"))
                 if (!keep.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch { }
+        }
+
+        static void AppendAntigravityChats(StringBuilder text)
+        {
+            try
+            {
+                string agyDb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity", "conversation_summaries.db");
+                if (!File.Exists(agyDb)) return;
+
+                IntPtr db;
+                byte[] pathBytes = Encoding.UTF8.GetBytes(agyDb + "\0");
+                if (SessionScanner.SqliteNative.Open(pathBytes, out db, SessionScanner.SqliteNative.SQLITE_OPEN_READONLY, IntPtr.Zero) != SessionScanner.SqliteNative.SQLITE_OK)
+                    return;
+
+                try
+                {
+                    string sql = "SELECT conversation_id, title, workspace_uris FROM conversation_summaries WHERE killed = 0 ORDER BY last_modified_time DESC LIMIT 35;\0";
+                    byte[] sqlBytes = Encoding.UTF8.GetBytes(sql);
+                    IntPtr stmt;
+                    if (SessionScanner.SqliteNative.Prepare(db, sqlBytes, sqlBytes.Length, out stmt, IntPtr.Zero) != SessionScanner.SqliteNative.SQLITE_OK)
+                        return;
+
+                    try
+                    {
+                        text.Append("\n# Antigravity chats & projects\n");
+                        while (SessionScanner.SqliteNative.Step(stmt) == SessionScanner.SqliteNative.SQLITE_ROW)
+                        {
+                            string id = SessionScanner.SqliteNative.Utf8String(SessionScanner.SqliteNative.ColumnText(stmt, 0));
+                            string title = SessionScanner.SqliteNative.Utf8String(SessionScanner.SqliteNative.ColumnText(stmt, 1));
+                            string urisJson = SessionScanner.SqliteNative.Utf8String(SessionScanner.SqliteNative.ColumnText(stmt, 2));
+                            string cwd = SessionScanner.CwdFromWorkspaceUris(urisJson);
+                            string project = Project(cwd);
+                            if (string.IsNullOrEmpty(title)) title = project;
+                            if (string.IsNullOrEmpty(title)) continue;
+                            text.Append("- Chat: \"" + title + "\" | Project: \"" + project + "\" | Conversation ID: " + id + (string.IsNullOrEmpty(cwd) ? "" : " | Folder: " + cwd) + "\n");
+                        }
+                        text.Append("\n");
+                    }
+                    finally
+                    {
+                        SessionScanner.SqliteNative.Finalize(stmt);
+                    }
+                }
+                finally
+                {
+                    SessionScanner.SqliteNative.Close(db);
+                }
+            }
+            catch { }
         }
 
         static string DetailFile(string id)
@@ -66,7 +116,7 @@ namespace Clawdock
         {
             t.Append("## " + Title(s) + "\n");
             t.Append("- Session id: " + s.Id + "\n");
-            t.Append("- Runs in: " + (s.Desktop ? "the Claude app" : "a terminal") + "\n");
+            t.Append("- Runs in: " + (s.Desktop ? "Antigravity" : "agy CLI") + "\n");
             t.Append("- Project: " + Project(s.Cwd) + " (" + s.Cwd + ")\n");
             t.Append("- State: " + State(s) + "\n");
             if (!d.Found) { t.Append("- Its transcript can't be read, so that's all that's known.\n\n"); return; }
@@ -83,7 +133,7 @@ namespace Clawdock
                     t.Append("  - " + (i.Value == "completed" ? "[done] " : i.Value == "in_progress" ? "[now] " : "[next] ") + i.Key + "\n");
             }
             else t.Append("- Task list: none\n");
-            if (d.Said != "") t.Append("- Latest from Claude: " + Short(d.Said, 400) + "\n");
+            if (d.Said != "") t.Append("- Latest from Antigravity: " + Short(d.Said, 400) + "\n");
             t.Append("- More history: " + detail + "\n\n");
         }
 
@@ -110,7 +160,7 @@ namespace Clawdock
         {
             if (string.IsNullOrEmpty(cwd)) return "";
             string path = cwd.Replace('/', '\\').TrimEnd('\\');
-            int tree = path.IndexOf("\\.claude\\worktrees\\", StringComparison.OrdinalIgnoreCase);
+            int tree = path.IndexOf("\\.agent\\worktrees\\", StringComparison.OrdinalIgnoreCase);
             if (tree > 0) path = path.Substring(0, tree);
             try { return Path.GetFileName(path); } catch { return ""; }
         }
@@ -159,7 +209,7 @@ namespace Clawdock
             return d;
         }
 
-        // All of a transcript, line by line, for the archive. What Claude said and was asked, not its tools.
+        // All of a transcript, line by line, for the archive. What Antigravity said and was asked, not its tools.
         public static Digest ReadWhole(string file, int events)
         {
             var d = new Digest { Found = true };
@@ -184,20 +234,46 @@ namespace Clawdock
             {
                 if (line.Length > LongestLine || line.IndexOf("\"isSidechain\":true", StringComparison.Ordinal) >= 0) continue;
                 if (line.IndexOf("\"type\":\"user\"", StringComparison.Ordinal) < 0 && line.IndexOf("\"type\":\"assistant\"", StringComparison.Ordinal) < 0
-                    && line.IndexOf("\"type\":\"custom-title\"", StringComparison.Ordinal) < 0) continue;
+                    && line.IndexOf("\"type\":\"custom-title\"", StringComparison.Ordinal) < 0
+                    && line.IndexOf("\"type\":\"USER_INPUT\"", StringComparison.Ordinal) < 0
+                    && line.IndexOf("\"type\":\"PLANNER_RESPONSE\"", StringComparison.Ordinal) < 0
+                    && line.IndexOf("\"type\":\"GENERIC\"", StringComparison.Ordinal) < 0) continue;
                 Dictionary<string, object> row;
                 try { row = Json.ParseObject(line); } catch { continue; } // the first one is cut off
                 if (row == null) continue;
                 string type = Json.Str(row, "type");
                 if (type == "custom-title") { d.Title = Json.Str(row, "customTitle"); continue; }
+
+                // Antigravity format
+                if (type == "USER_INPUT")
+                {
+                    DateTime at;
+                    if (!DateTime.TryParse(Json.Str(row, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out at)) at = DateTime.MinValue;
+                    ReadAgyUser(d, row, at, tasks, open, agents);
+                    continue;
+                }
+                if (type == "PLANNER_RESPONSE")
+                {
+                    DateTime at;
+                    if (!DateTime.TryParse(Json.Str(row, "created_at"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out at)) at = DateTime.MinValue;
+                    ReadAgyPlanner(d, row, at, tasks, open, agents, withTools);
+                    continue;
+                }
+                if (type == "GENERIC")
+                {
+                    open.Clear();
+                    continue;
+                }
+
+                // Legacy Antigravity format
                 if (type != "user" && type != "assistant") continue;
                 if (d.Cwd == "") d.Cwd = Json.Str(row, "cwd");
                 var message = Json.Obj(row, "message");
                 if (message == null) continue;
-                DateTime at;
-                if (!DateTime.TryParse(Json.Str(row, "timestamp"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out at)) at = DateTime.MinValue;
-                if (type == "user") ReadUser(d, message, at, tasks, open, agents, Json.Str(row, "isMeta") == "True");
-                else ReadAssistant(d, message, at, tasks, open, agents, withTools);
+                DateTime legacyAt;
+                if (!DateTime.TryParse(Json.Str(row, "timestamp"), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out legacyAt)) legacyAt = DateTime.MinValue;
+                if (type == "user") ReadUser(d, message, legacyAt, tasks, open, agents, Json.Str(row, "isMeta") == "True");
+                else ReadAssistant(d, message, legacyAt, tasks, open, agents, withTools);
             }
             d.Tasks = tasks.Items();
             d.Subagents.AddRange(agents.Values);
@@ -207,6 +283,57 @@ namespace Clawdock
         }
 
         static readonly Regex Injected = new Regex(@"<(system-reminder|command-[a-z]+|local-command-[a-z]+|ide_[a-z_]+)[\s>][\s\S]*?</\1>", RegexOptions.Compiled);
+
+        static void ReadAgyUser(Digest d, Dictionary<string, object> row, DateTime at, SessionTracker.TaskReplay tasks,
+            Dictionary<string, string> open, Dictionary<string, string> agents)
+        {
+            string content = Json.Str(row, "content");
+            if (string.IsNullOrEmpty(content)) return;
+
+            string text = Injected.Replace(content, "").Trim();
+            if (text.StartsWith("<CONTEXT_SUMMARY>", StringComparison.OrdinalIgnoreCase))
+            {
+                int endIdx = text.IndexOf("</CONTEXT_SUMMARY>", StringComparison.OrdinalIgnoreCase);
+                if (endIdx >= 0) text = text.Substring(endIdx + 18).Trim();
+            }
+            if (string.IsNullOrEmpty(text)) return;
+
+            d.Asked = text;
+            if (d.FirstAsked == "") d.FirstAsked = text;
+            tasks.NewPrompt();
+            d.Events.Add(new Event { At = at, Who = "You", Text = Short(text, 2000) });
+        }
+
+        static void ReadAgyPlanner(Digest d, Dictionary<string, object> row, DateTime at, SessionTracker.TaskReplay tasks,
+            Dictionary<string, string> open, Dictionary<string, string> agents, bool withTools)
+        {
+            if (string.IsNullOrEmpty(d.Model)) d.Model = "Gemini";
+
+            string content = Json.Str(row, "content").Trim();
+            if (!string.IsNullOrEmpty(content))
+            {
+                d.Said = content;
+                d.Events.Add(new Event { At = at, Who = "Antigravity", Text = Short(content, 1500) });
+            }
+
+            object tcObj;
+            if (row.TryGetValue("tool_calls", out tcObj) && tcObj is IEnumerable && !(tcObj is string))
+            {
+                foreach (object o in (IEnumerable)tcObj)
+                {
+                    var block = o as Dictionary<string, object>;
+                    if (block == null) continue;
+                    string name = Json.Str(block, "name");
+                    var args = Json.Obj(block, "args");
+                    tasks.Tool(name, args);
+                    string doing = DescribeTool(name, args);
+                    open[name] = doing;
+                    if (name == "invoke_subagent" || name == "Agent" || name == "Task")
+                        agents[name] = doing;
+                    if (withTools) d.Events.Add(new Event { At = at, Who = "Tool", Text = doing });
+                }
+            }
+        }
 
         static void ReadUser(Digest d, Dictionary<string, object> message, DateTime at, SessionTracker.TaskReplay tasks,
             Dictionary<string, string> open, Dictionary<string, string> agents, bool meta)
@@ -257,7 +384,7 @@ namespace Clawdock
                     string text = Json.Str(block, "text").Trim();
                     if (text == "") continue;
                     d.Said = text;
-                    d.Events.Add(new Event { At = at, Who = "Claude", Text = Short(text, 1500) });
+                    d.Events.Add(new Event { At = at, Who = "Antigravity", Text = Short(text, 1500) });
                 }
                 else if (kind == "tool_use")
                 {
@@ -279,11 +406,11 @@ namespace Clawdock
         {
             string shortName = name.StartsWith("mcp__") ? name.Substring(name.LastIndexOf("__", StringComparison.Ordinal) + 2) : name;
             if (input == null) return shortName;
-            foreach (string key in new[] { "description", "file_path", "pattern", "query", "url" })
+            foreach (string key in new[] { "toolSummary", "description", "file_path", "Path", "CommandLine", "pattern", "query", "url", "Prompt" })
             {
                 string v = Json.Str(input, key);
                 if (v == "") continue;
-                if (key == "file_path") try { v = Path.GetFileName(v); } catch { }
+                if (key == "file_path" || key == "Path") try { v = Path.GetFileName(v); } catch { }
                 return shortName + " (" + Short(v, 120) + ")";
             }
             return shortName;

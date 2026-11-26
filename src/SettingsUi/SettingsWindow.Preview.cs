@@ -9,7 +9,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The little picture of the notch on the Notch page of the settings.
     partial class SettingsWindow
@@ -47,6 +47,90 @@ namespace Clawdock
             grid.Children.Add(art);
             grid.Children.Add(text);
             return new Border { Background = p.Card, BorderBrush = p.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Child = grid, Margin = new Thickness(0, 0, 0, 16) };
+        }
+
+        FrameworkElement MascotSwitcher()
+        {
+            var stack = new StackPanel { Margin = new Thickness(18) };
+            stack.Children.Add(new TextBlock { Text = "Mascot", FontWeight = FontWeights.SemiBold, Foreground = p.Text, Margin = new Thickness(0, 0, 0, 3) });
+            stack.Children.Add(new TextBlock { Text = "Choose your companion in the notch, sidebar, and system tray.", Foreground = p.Sub, FontSize = 12, Margin = new Thickness(0, 0, 0, 12) });
+
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var cards = new List<Action>();
+            cards.Add(MakeMascotTile(row, 0, Mascot.AntigravityStyle, "Antigravity", "Official colors", cards));
+            cards.Add(MakeMascotTile(row, 2, Mascot.AntigravityDarkStyle, "Dark Remake", "Monochrome arch", cards));
+            cards.Add(MakeMascotTile(row, 4, Mascot.AstronautStyle, "Astronaut", "Helmet explorer", cards));
+            foreach (var refresh in cards) refresh();
+
+            stack.Children.Add(row);
+            return new Border { Background = p.Card, BorderBrush = p.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Child = stack, Margin = new Thickness(0, 0, 0, 16) };
+        }
+
+        Action MakeMascotTile(Grid parent, int col, string style, string title, string sub, List<Action> refreshAll)
+        {
+            var previewMascot = new Mascot(3.0, style)
+            {
+                Mood = MascotMood.Idle,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 0, 14, 0),
+            };
+            var badge = new TextBlock
+            {
+                Text = "Active",
+                Foreground = p.Clay,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+            titleRow.Children.Add(new TextBlock { Text = title, Foreground = p.Text, FontWeight = FontWeights.SemiBold, FontSize = 13 });
+            titleRow.Children.Add(badge);
+
+            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            labels.Children.Add(titleRow);
+            labels.Children.Add(new TextBlock { Text = sub, Foreground = p.Sub, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) });
+
+            var inner = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 10, 12, 10) };
+            inner.Children.Add(previewMascot);
+            inner.Children.Add(labels);
+
+            var tile = new Border
+            {
+                CornerRadius = new CornerRadius(9),
+                BorderThickness = new Thickness(1.5),
+                Cursor = Cursors.Hand,
+                Child = inner,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(tile, title);
+
+            Action sync = () =>
+            {
+                bool active = Mascot.NormalizeStyle(s.Mascot) == style;
+                tile.Background = active ? p.Glow : (tile.IsMouseOver ? p.RaisedHover : p.Raised);
+                tile.BorderBrush = active ? p.Clay : p.Line;
+                badge.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            };
+            tile.MouseEnter += (a, b) => sync();
+            tile.MouseLeave += (a, b) => sync();
+            tile.MouseLeftButtonUp += (a, b) =>
+            {
+                if (Mascot.NormalizeStyle(s.Mascot) == style) return;
+                s.Mascot = style;
+                if (brandMascot != null) brandMascot.SetStyle(style);
+                foreach (var r in refreshAll) r();
+                Changed();
+            };
+
+            Grid.SetColumn(tile, col);
+            parent.Children.Add(tile);
+            return sync;
         }
 
         void UpdatePreview()

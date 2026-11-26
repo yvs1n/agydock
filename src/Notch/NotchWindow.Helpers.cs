@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The notch: small building blocks for its controls.
     partial class NotchWindow
@@ -58,8 +58,15 @@ namespace Clawdock
                 Template = new ControlTemplate(typeof(Button)) { VisualTree = border },
             };
             AutomationProperties.SetName(b, name);
-            b.MouseEnter += (s, e) => b.Opacity = 0.85;
-            b.MouseLeave += (s, e) => b.Opacity = 1;
+            // ADS: hover lifts a neutral chip one surface step; accent chips stay their color.
+            // Press compresses to scale(0.98) over 100ms.
+            var press = new ScaleTransform(1, 1);
+            b.RenderTransform = press;
+            b.RenderTransformOrigin = new Point(0.5, 0.5);
+            b.MouseEnter += (s, e) => { if (b.Background == Theme.Chip) b.Background = Theme.ChipHover; else b.Opacity = 0.9; };
+            b.MouseLeave += (s, e) => { if (b.Background == Theme.ChipHover) b.Background = Theme.Chip; b.Opacity = 1; PressTo(press, 1); };
+            b.PreviewMouseLeftButtonDown += (s, e) => PressTo(press, 0.98);
+            b.PreviewMouseLeftButtonUp += (s, e) => PressTo(press, 1);
             b.Click += (s, e) => { e.Handled = true; click(); };
             return b;
         }
@@ -73,7 +80,7 @@ namespace Clawdock
 
         static Button PillButton(string label, Brush background, Action click)
         {
-            var text = new TextBlock { Text = label, Foreground = Brushes.White, FontFamily = Theme.Font, FontSize = 12, FontWeight = FontWeights.SemiBold };
+            var text = new TextBlock { Text = label, Foreground = Theme.Text, FontFamily = Theme.Font, FontSize = 12, FontWeight = FontWeights.SemiBold };
             var b = ChipButton(text, label, background, new CornerRadius(11), new Thickness(14, 3, 14, 4), click);
             b.Margin = new Thickness(8, 0, 0, 0);
             return b;
@@ -88,7 +95,14 @@ namespace Clawdock
 
         static void Animate(UIElement el, DependencyProperty prop, double to, int ms)
         {
-            el.BeginAnimation(prop, new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            el.BeginAnimation(prop, new DoubleAnimation(to, TimeSpan.FromMilliseconds(Math.Min(ms, 250))) { EasingFunction = Theme.EaseEnter });
+        }
+
+        static void PressTo(ScaleTransform t, double to)
+        {
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(100));
+            t.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+            t.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
     }
 }

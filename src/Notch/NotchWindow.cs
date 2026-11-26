@@ -14,25 +14,25 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // The notch: a black card docked to an edge of the screen.
+    // The notch: a dark cosmic card docked to an edge of the screen.
     //
     // Styles
     //   classic  mascot, title and a status line (the original look)
     //   compact  one slim line: mascot and title
-    //   line     a thin colored bar on the edge; hover to see the card (it opens by itself when Claude needs you)
+    //   line     a thin colored bar on the edge; hover to see the card (it opens by itself when Antigravity needs you)
     //   dot      a small colored dot; hover to see the card (likewise)
-    // Bar and dot colors: gray idle, clay pulsing while working, green in voice (or just
-    // finished), amber pulsing when Claude needs permission.
+    // Bar and dot colors: gray idle, cyan pulsing while working, green in voice (or just
+    // finished), amber pulsing when Antigravity needs permission.
     //
     // Hovering the card lists every running session (click one to jump to it). A permission
     // request shows Allow / Deny. Drag it anywhere: it snaps to the nearest screen edge.
     partial class NotchWindow : Window
     {
         // Room for the biggest card at the chosen sizes; the rest is transparent and clicks pass through.
-        double WinW { get { return 560 * LargestSize; } }
-        double WinH { get { return 640 * LargestSize; } }
+        double WinW { get { return 620 * LargestSize; } }
+        double WinH { get { return 720 * LargestSize; } }
         double LargestSize { get { return Math.Max(SizeOf(settings.NotchSizeCollapsed), SizeOf(settings.NotchSizeOpen)); } }
 
         static double SizeOf(string size)
@@ -48,7 +48,7 @@ namespace Clawdock
         public event Action<SessionInfo> OpenSession;
         public event Action<object, int> Choose; // owner, index into Choices
         public event Action<string> SendTyped;   // what you typed in the text box
-        public event Action OpenChat;            // see this quick voice chat in the Claude app
+        public event Action OpenChat;            // see this quick voice chat in the Antigravity app
 
         readonly Settings settings;
         readonly Grid holder;
@@ -83,7 +83,7 @@ namespace Clawdock
         string historyKey = "", cardKey = "", turnKey = "";
         readonly MenuItem endVoiceItem;
         readonly TranslateTransform slide = new TranslateTransform();
-        readonly DispatcherTimer voiceTimer, leaveTimer, topTimer;
+        readonly DispatcherTimer voiceTimer, leaveTimer;
         readonly Random rnd = new Random();
         Mascot mascot;
 
@@ -109,9 +109,9 @@ namespace Clawdock
             ResizeMode = ResizeMode.NoResize;
             Width = WinW;
             Height = WinH;
-            Title = "Clawdock";
+            Title = "AgyDock";
 
-            title = Text(13, Brushes.White, FontWeights.SemiBold);
+            title = Text(13, Theme.Text, FontWeights.SemiBold);
             subtitle = Text(12, Theme.Dim, FontWeights.Normal);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, subtitle } };
 
@@ -129,7 +129,7 @@ namespace Clawdock
                 };
                 voicePanel.Children.Add(bars[i]);
             }
-            micGlyph = new TextBlock { FontFamily = Theme.Icons, FontSize = 11, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            micGlyph = new TextBlock { FontFamily = Theme.Icons, FontSize = 11, Foreground = Theme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             micButton = RoundButton(22, micGlyph, "Mute or unmute", () => { if (ToggleMute != null) ToggleMute(); });
             micButton.Margin = new Thickness(10, 0, 0, 0);
             voicePanel.Children.Add(micButton);
@@ -152,14 +152,14 @@ namespace Clawdock
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             }, "Clear this chat", () => { if (ClearChat != null) ClearChat(); });
             clearButton.Margin = new Thickness(8, 0, 0, 0);
-            clearButton.ToolTip = "Clear this chat: it's gone from here, and Claude forgets it too";
+            clearButton.ToolTip = "Clear this chat: it's gone from here, and Antigravity forgets it too";
             openChatButton = RoundButton(18, new TextBlock
             {
                 Text = "", FontFamily = Theme.Icons, FontSize = 9, Foreground = Theme.Dim,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            }, "Open this chat in Claude", () => { if (OpenChat != null) OpenChat(); });
+            }, "Open this chat in Antigravity", () => { if (OpenChat != null) OpenChat(); });
             openChatButton.Margin = new Thickness(8, 0, 0, 0);
-            openChatButton.ToolTip = "Open this chat in the Claude app";
+            openChatButton.ToolTip = "Open this chat in the Antigravity app";
 
             var miniGrid = new Grid();
             miniGrid.ColumnDefinitions.Add(miniDone);
@@ -171,7 +171,7 @@ namespace Clawdock
             compactCount.VerticalAlignment = VerticalAlignment.Center;
             compactTasks = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), Visibility = Visibility.Collapsed, Children = { miniBar, compactCount } };
 
-            var right = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0), Children = { compactTasks, voicePanel, alertDot, openChatButton, clearButton, minButton, closeButton } };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 18, 0), Children = { compactTasks, voicePanel, alertDot, openChatButton, clearButton, minButton, closeButton } };
             header = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(right, Dock.Right);
             header.Children.Add(right);
@@ -197,14 +197,14 @@ namespace Clawdock
             list = new StackPanel { Margin = new Thickness(8, 0, 8, 8) };
 
             quickHistory = new StackPanel();
-            youText = Wrapped(13.5, Brushes.White);
+            youText = Wrapped(13.5, Theme.Text);
             youBubble = new Border
             {
-                Background = Theme.Chip, CornerRadius = new CornerRadius(14, 14, 4, 14), Padding = new Thickness(12, 7, 12, 8),
-                HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(48, 0, 0, 0), Child = youText,
+                Background = Theme.Chip, CornerRadius = new CornerRadius(16, 16, 4, 16), Padding = new Thickness(14, 8, 14, 9),
+                HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(60, 4, 0, 8), Child = youText,
             };
             cardHost = new Border { Margin = new Thickness(0, 10, 0, 0) };
-            answerText = Wrapped(14.5, Brushes.White);
+            answerText = Wrapped(14.5, Theme.Text);
             answerText.LineHeight = 21;
             answerText.Margin = new Thickness(2, 10, 2, 0);
             quickStatus = Wrapped(12.5, Theme.Dim);
@@ -213,14 +213,14 @@ namespace Clawdock
             quickNotes.Margin = new Thickness(2, 10, 2, 0);
             quickScroll = new ScrollViewer
             {
-                Content = new StackPanel { Margin = new Thickness(16, 2, 16, 14), Children = { quickHistory, youBubble, cardHost, quickNotes, answerText, quickStatus } },
+                Content = new StackPanel { Margin = new Thickness(20, 4, 20, 16), Children = { quickHistory, youBubble, cardHost, quickNotes, answerText, quickStatus } },
                 VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, // the wheel still scrolls
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Focusable = false, Visibility = Visibility.Collapsed,
             };
 
             // A permission request's details, opened by clicking the card.
-            detailText = new TextBlock { FontFamily = Theme.Mono, FontSize = 12, LineHeight = 17, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
+            detailText = new TextBlock { FontFamily = Theme.Mono, FontSize = 12, LineHeight = 17, Foreground = Theme.Text, TextWrapping = TextWrapping.Wrap };
             detailScroll = new ScrollViewer
             {
                 Content = detailText, Margin = new Thickness(14, 0, 14, 8),
@@ -232,21 +232,21 @@ namespace Clawdock
 
             input = new TextBox
             {
-                Background = Brushes.Transparent, Foreground = Brushes.White, CaretBrush = Brushes.White, BorderThickness = new Thickness(0),
+                Background = Brushes.Transparent, Foreground = Theme.Text, CaretBrush = Theme.Text, BorderThickness = new Thickness(0),
                 FontSize = 13.5, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 96,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             };
-            AutomationProperties.SetName(input, "Message Claude");
+            AutomationProperties.SetName(input, "Message Antigravity");
             input.PreviewKeyDown += OnInputKey;
             var inputHint = Text(13.5, Theme.Dim, FontWeights.Normal);
-            inputHint.Text = "Message Claude…";
+            inputHint.Text = "Message Antigravity…";
             inputHint.IsHitTestVisible = false;
             inputHint.Margin = new Thickness(2, 0, 0, 0);
             input.TextChanged += (s, e) => inputHint.Visibility = input.Text == "" ? Visibility.Visible : Visibility.Collapsed;
             inputBar = new Border
             {
-                Background = Theme.Chip, CornerRadius = new CornerRadius(14), Padding = new Thickness(12, 8, 12, 8),
-                Margin = new Thickness(14, 2, 14, 14), Visibility = Visibility.Collapsed,
+                Background = Theme.Chip, CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 10, 16, 10),
+                Margin = new Thickness(20, 6, 20, 18), Visibility = Visibility.Collapsed,
                 Child = new Grid { Children = { input, inputHint } },
             };
 
@@ -259,22 +259,21 @@ namespace Clawdock
                 Child = new StackPanel { Children = { header, progressTrack, detailScroll, quickScroll, inputBar, actions, list } },
             };
             mini = new Border { Cursor = Cursors.Hand };
-            AutomationProperties.SetName(mini, "Clawdock");
+            AutomationProperties.SetName(mini, "AgyDock");
 
             endVoiceItem = Item("End voice conversation", () => { if (EndVoice != null) EndVoice(); });
-            holder = new Grid { RenderTransform = slide, LayoutTransform = sizing, Opacity = 0, Children = { card, mini }, ContextMenu = BuildMenu() };
+            holder = new Grid { Focusable = true, RenderTransform = slide, LayoutTransform = sizing, Opacity = 0, Children = { card, mini }, ContextMenu = BuildMenu() };
             holder.MouseEnter += (s, e) => { leaveTimer.Stop(); if (!hover) { hover = true; Refresh(); } };
             holder.MouseLeave += (s, e) => leaveTimer.Start();
             holder.MouseLeftButtonDown += OnMouseDown;
+            holder.MouseRightButtonDown += (s, e) => e.Handled = false;
+            PreviewKeyDown += OnWindowPreviewKeyDown;
             Content = new Grid { Children = { holder } };
 
             voiceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(110) };
             voiceTimer.Tick += (s, e) => TickVoice();
             leaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!holder.IsMouseOver && hover) { hover = false; Refresh(); } };
-            topTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            topTimer.Tick += (s, e) => { if (shown) KeepOnTop(); };
-            topTimer.Start();
 
             SourceInitialized += (s, e) =>
             {
@@ -297,7 +296,7 @@ namespace Clawdock
         public void ApplySettings()
         {
             if (mascot != null) header.Children.Remove(mascot);
-            mascot = new Mascot(Compact ? 1.7 : 2.4) { Margin = new Thickness(Compact ? 12 : 16, 0, Compact ? 8 : 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            mascot = new Mascot(Compact ? 1.7 : 2.4, settings.Mascot) { Margin = new Thickness(Compact ? 14 : 20, 0, Compact ? 8 : 12, 0), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(mascot, Dock.Left);
             header.Children.Insert(0, mascot);
             header.Height = Compact ? 30 : double.NaN;
@@ -312,6 +311,7 @@ namespace Clawdock
             layoutKey = listKey = miniKey = "";
             Width = WinW;
             Height = WinH;
+            Topmost = true;
             if (IsLoaded || PresentationSource.FromVisual(this) != null) Place();
             Refresh();
         }
@@ -358,8 +358,19 @@ namespace Clawdock
 
         // ---- input ---------------------------------------------------------
 
+        void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (Dismiss != null) Dismiss();
+                return;
+            }
+        }
+
         void OnMouseDown(object sender, MouseButtonEventArgs e)
         {
+            e.Handled = true;
             double startLeft = Left, startTop = Top;
             try { DragMove(); } catch (InvalidOperationException) { }
 
@@ -396,7 +407,7 @@ namespace Clawdock
         ContextMenu BuildMenu()
         {
             var menu = new ContextMenu();
-            menu.Items.Add(Item("Open Claude", () => { if (OpenPrimary != null) OpenPrimary(); }));
+            menu.Items.Add(Item("Open Antigravity", () => { if (OpenPrimary != null) OpenPrimary(); }));
             menu.Items.Add(endVoiceItem);
             menu.Items.Add(Item("Hide for now", () => { if (Dismiss != null) Dismiss(); }));
             menu.Items.Add(Item("Move back to top center", () =>
@@ -407,11 +418,11 @@ namespace Clawdock
             }));
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Settings…", () => { if (OpenSettings != null) OpenSettings(); }));
-            menu.Items.Add(Item("Quit Clawdock", () => { if (Quit != null) Quit(); }));
+            menu.Items.Add(Item("Quit AgyDock", () => { if (Quit != null) Quit(); }));
             return menu;
         }
 
-        // Keep the notch out of Alt+Tab and stop it from stealing focus when clicked.
+        // Keep the notch out of Alt+Tab and stop it from stealing focus when idle.
         void MakeToolWindow()
         {
             var hwnd = new WindowInteropHelper(this).Handle;

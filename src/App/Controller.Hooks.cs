@@ -5,9 +5,9 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // What Claude Code tells the notch, and answering its permission requests.
+    // What Antigravity tells the notch, and answering its permission requests.
     partial class Controller
     {
         // ---- hooks ---------------------------------------------------------
@@ -27,32 +27,44 @@ namespace Clawdock
                 ReleasePending(sid);
                 alerts.RemoveAll(a => a.SessionId == sid);
             }
-            // A new prompt (typed in Claude, or a button pressed there) answers its question.
+            // A new prompt (typed in Antigravity, or a button pressed there) answers its question.
             if (ev == "UserPromptSubmit" || ev == "SessionEnd") questions.RemoveAll(q => q.SessionId == sid);
             if (ev == "UserPromptSubmit") ChoiceSender.PromptSubmitted(sid);
             if (ev == "PostToolUse" && Json.Str(d, "tool_name") == "mcp__ccd_turn__wrap_up") OnWrapUp(sid, d);
 
-            if (ev == "PermissionRequest")
+            if (ev == "PermissionRequest" || ev == "PreToolUse")
             {
-                string detail = DescribeTool(Json.Str(d, "tool_name"), Json.Obj(d, "tool_input"));
+                string toolName = Json.Str(d, "tool_name");
+                var toolInput = Json.Obj(d, "tool_input");
+
+                if (toolName == "ask_question")
+                {
+                    OnAskQuestion(sid, d, p);
+                    return;
+                }
+
+                if (ev == "PreToolUse" && IsSafeReadOnlyTool(toolName))
+                {
+                    if (p != null) p.Respond(HookServer.NoDecision);
+                    return;
+                }
+
+                string detail = DescribeTool(toolName, toolInput);
                 bool looking = LookingAt(sid);
-                // Only app sessions are held for Allow / Deny. A terminal session keeps waiting
-                // on the hook instead of asking, so it's handed straight back and the notch
-                // just says it needs you.
                 var session = sessions.Find(x => x.Id == sid);
-                bool desktop = session != null && session.Desktop;
+                bool desktop = session != null ? session.Desktop : true;
                 if (p != null)
                 {
                     p.Detail = detail;
-                    p.FullDetail = FullRequest(Json.Obj(d, "tool_input"), Json.Str(d, "cwd"));
-                    if (settings.ApproveFromNotch && !looking && desktop)
+                    p.FullDetail = FullRequest(toolInput, Json.Str(d, "cwd"));
+                    if (settings.ApproveFromNotch && !looking)
                     {
                         pending.Add(p);
                         alerts.RemoveAll(a => a.SessionId == sid);
                     }
                     else
                     {
-                        p.Respond(HookServer.NoDecision); // Claude asks in its own window
+                        p.Respond(HookServer.NoDecision);
                         if (!looking) ShowAlert(sid, Json.Str(d, "cwd"), detail);
                     }
                 }
@@ -61,13 +73,13 @@ namespace Clawdock
             else if (ev == "Notification")
             {
                 bool covered = pending.Exists(x => x.SessionId == sid) || alerts.Exists(a => a.SessionId == sid)
-                    || (sid == closedSession && DateTime.Now < closedUntil); // you just closed it: it's in Claude now
+                    || (sid == closedSession && DateTime.Now < closedUntil); // you just closed it: it's in Antigravity now
                 if (!covered && !LookingAt(sid)) ShowAlert(sid, Json.Str(d, "cwd"), Json.Str(d, "message"));
             }
             Refresh();
         }
 
-        // Stays until it's been answered, you go to it, or you close it: Claude keeps waiting.
+        // Stays until it's been answered, you go to it, or you close it: Antigravity keeps waiting.
         void ShowAlert(string sid, string cwd, string detail)
         {
             string project = ProjectName(cwd);
@@ -80,12 +92,62 @@ namespace Clawdock
                 At = DateTime.Now,
                 Terminal = terminal,
                 Title = project == "" ? "Needs your permission" : "Needs permission · " + project,
-                Detail = string.IsNullOrEmpty(detail) ? (terminal ? "Answer in the terminal" : "Open Claude to respond") : detail,
+                Detail = string.IsNullOrEmpty(detail) ? (terminal ? "Answer in the terminal" : "Open Antigravity to respond") : detail,
             });
         }
 
         // The end of a turn in the desktop app: a recap and, sometimes, a question with one or
         // two buttons. Keep the question (one per session) so the notch can ask it too.
+        
+        static bool IsSafeReadOnlyTool(string tool)
+        {
+            switch (tool)
+            {
+                case "read_file": case "read_resource": case "list_resources":
+                case "search_web": case "search_marketplace": case "list_plugin_accounts":
+                case "WebSearch": case "WebFetch": case "Read": case "Glob": case "Grep": case "LS":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        void OnAskQuestion(string sid, Dictionary<string, object> d, HookServer.Pending p)
+        {
+            var input = Json.Obj(d, "tool_input");
+            var qList = input != null && input.ContainsKey("questions") ? input["questions"] as System.Collections.IEnumerable : null;
+            if (qList == null) { if (p != null) p.Respond(HookServer.NoDecision); return; }
+
+            questions.RemoveAll(old => old.SessionId == sid);
+            foreach (object item in qList)
+            {
+                var qObj = item as Dictionary<string, object>;
+                if (qObj == null) continue;
+                string ask = Json.Str(qObj, "question").Trim();
+                var options = qObj.ContainsKey("options") ? qObj["options"] as System.Collections.IEnumerable : null;
+                if (string.IsNullOrEmpty(ask) || options == null) continue;
+
+                var q = new Question { SessionId = sid, Ask = ask, Cwd = Json.Str(d, "cwd"), At = DateTime.Now };
+                foreach (object opt in options)
+                {
+                    string label = opt as string ?? "";
+                    if (!string.IsNullOrEmpty(label))
+                    {
+                        q.Labels.Add(label);
+                        q.Actions.Add(null);
+                        if (q.Labels.Count == 4) break;
+                    }
+                }
+                if (q.Labels.Count > 0)
+                {
+                    questions.Add(q);
+                    break;
+                }
+            }
+            if (p != null) p.Respond(HookServer.NoDecision);
+            Refresh();
+        }
+
         void OnWrapUp(string sid, Dictionary<string, object> d)
         {
             questions.RemoveAll(old => old.SessionId == sid);
@@ -113,7 +175,7 @@ namespace Clawdock
         {
             if (p == null) return;
             string tool = Json.Str(d, "tool_name");
-            // A saved quick voice chat opened in Claude asks in its own window.
+            // A saved quick voice chat opened in Antigravity asks in its own window.
             if (Json.Str(d, "hook_event_name") != "PreToolUse") { p.Respond(HookServer.NoDecision); return; }
             if (QuickVoice.SafeTool(tool)) { p.Respond(HookServer.PreAllow); return; }
             p.Detail = DescribeTool(tool, Json.Obj(d, "tool_input"));
@@ -136,7 +198,7 @@ namespace Clawdock
             {
                 var target = sessions.Find(x => x.Id == a.SessionId);
                 alerts.Remove(a);
-                if (target != null) OpenSession(target); else watcher.RestoreClaude();
+                if (target != null) OpenSession(target); else watcher.RestoreAgy();
                 Refresh();
                 return;
             }
@@ -150,7 +212,7 @@ namespace Clawdock
             string name = s != null ? s.Name : null;
             questions.Remove(q);
             ChoiceSender.Answer(q, choice, settings.NewChatLink,
-                () => { if (s != null) OpenSession(s); else watcher.RestoreClaude(); },
+                () => { if (s != null) OpenSession(s); else watcher.RestoreAgy(); },
                 string.IsNullOrEmpty(name) || name == watcher.SessionTitle ? (Action)null : () => SelectInSidebar(name));
             Refresh();
         }
@@ -161,7 +223,7 @@ namespace Clawdock
                 if (sid == null || p.SessionId == sid) HandBack(p);
         }
 
-        // To Claude's own prompt in that chat. Quick voice has no prompt to go back to, so there
+        // To Antigravity's own prompt in that chat. Quick voice has no prompt to go back to, so there
         // it's a no, kept in the quick voice chat.
         void HandBack(HookServer.Pending p)
         {
@@ -182,7 +244,7 @@ namespace Clawdock
 
         void Answer(HookServer.Pending p, bool allow)
         {
-            if (!pending.Contains(p)) return; // already handed back to Claude
+            if (!pending.Contains(p)) return; // already handed back to Antigravity
             if (!allow && QuickVoice.IsVoiceFolder(p.Cwd)) { Decline(p, "Not allowed"); Refresh(); return; }
             if (QuickVoice.IsVoiceFolder(p.Cwd)) quick.AddNote("Allowed: " + p.Detail);
             p.Respond(allow ? p.AllowReply : p.DenyReply);

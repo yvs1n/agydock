@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Clawdock
+namespace AgyDock
 {
     // A piece of an answer: plain text, or text that links somewhere.
     class TextPart

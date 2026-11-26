@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // One running Claude Code session as the notch shows it.
+    // One running Antigravity session as the notch shows it.
     class SessionInfo
     {
         public string Id, Name, Cwd;
@@ -25,7 +25,7 @@ namespace Clawdock
 
         public string DisplayName
         {
-            get { return !string.IsNullOrEmpty(Name) ? Name : Project != "" ? Project : "Claude Code"; }
+            get { return !string.IsNullOrEmpty(Name) ? Name : Project != "" ? Project : "Antigravity"; }
         }
     }
 
@@ -101,7 +101,7 @@ namespace Clawdock
                 });
             }
 
-            // Sessions the hooks know about but that have no live file (older Claude Code).
+            // Sessions the hooks know about but that have no live file (older Antigravity).
             foreach (var h in Tracker.Recent(now))
             {
                 if (seen.Contains(h.Id) || h.Id == "default") continue;

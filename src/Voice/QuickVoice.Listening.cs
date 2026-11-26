@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Quick voice: hearing you, and listening again for a follow-up.
     partial class QuickVoice
@@ -32,7 +32,7 @@ namespace Clawdock
             MicReady = settings.QuickEngine != "local"; // the built-in engine says when audio is flowing
             ListenStarted = lastSpeech = DateTime.Now;
             State = Phase.Listening;
-            ThreadPool.QueueUserWorkItem(_ => { try { EnsureClaude(); } catch (Exception e) { Log.Write("Quick voice: " + e.Message); } }); // warm up while you talk
+            ThreadPool.QueueUserWorkItem(_ => { try { EnsureAgy(); } catch (Exception e) { Log.Write("Quick voice: " + e.Message); } }); // warm up while you talk
             PrepareVoice();
             tick.Start();
             Raise();
@@ -207,7 +207,7 @@ namespace Clawdock
 
         // ---- follow-ups ----------------------------------------------------
 
-        // Claude asked something: the microphone opens by itself, and if you don't answer it
+        // Antigravity asked something: the microphone opens by itself, and if you don't answer it
         // closes again and the answer stays on screen as it was.
         static readonly TimeSpan FollowUpPause = TimeSpan.FromMilliseconds(350); // so it doesn't hear the voice's last word
         static readonly TimeSpan FollowUpWait = TimeSpan.FromSeconds(7);

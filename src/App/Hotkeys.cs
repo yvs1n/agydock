@@ -4,12 +4,12 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // The shortcut that starts talking to Claude (or opens its quick entry). Either:
+    // The shortcut that starts talking to Antigravity (or opens its quick entry). Either:
     //   copilot  the Copilot key, which sends Left Win + Left Shift + F23. A low-level keyboard
     //            hook swallows that F23 so Windows' own Copilot never sees it.
-    //   custom   any key combination, through RegisterHotKey
+    //   custom   any single key or key combination, through RegisterHotKey
     //   off      nothing
     static class Hotkeys
     {
@@ -89,10 +89,9 @@ namespace Clawdock
             if (s.Shortcut == "custom")
             {
                 if (s.CustomKey == 0) return "No shortcut set.";
-                if ((s.CustomModifiers & 0xF) == (1 | 2) && s.CustomKey == 0x20) return "Ctrl+Alt+Space is Claude's own quick entry shortcut. Pick another.";
                 if (hotkeyWindow == null)
                 {
-                    hotkeyWindow = new HwndSource(new HwndSourceParameters("ClawdockHotkey") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });
+                    hotkeyWindow = new HwndSource(new HwndSourceParameters("AgyDockHotkey") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });
                     hotkeyWindow.AddHook(WndProc);
                 }
                 registered = RegisterHotKey(hotkeyWindow.Handle, HotkeyId, (uint)s.CustomModifiers | MOD_NOREPEAT, (uint)s.CustomKey);
@@ -107,11 +106,11 @@ namespace Clawdock
             if (registered && hotkeyWindow != null) { UnregisterHotKey(hotkeyWindow.Handle, HotkeyId); registered = false; }
         }
 
-        // What a shortcut can be: at least one modifier, or a function key by itself.
+        // What a shortcut can be: any single non-modifier key (except Esc) or any modifier combination.
         public static bool CanUse(int modifiers, int vk)
         {
-            if (IsModifier(vk)) return false;
-            return modifiers != 0 || (vk >= 0x70 && vk <= 0x87); // F1 to F24
+            if (vk <= 0 || vk == VK_ESCAPE || IsModifier(vk)) return false;
+            return true;
         }
 
         public static bool IsModifier(int vk)

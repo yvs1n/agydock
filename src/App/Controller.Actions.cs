@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // What clicks and shortcuts do.
     partial class Controller
@@ -22,7 +22,7 @@ namespace Clawdock
             }
             var s = Primary();
             if (s != null) OpenSession(s);
-            else watcher.RestoreClaude();
+            else watcher.RestoreAgy();
         }
 
         void OpenSession(SessionInfo s)
@@ -37,16 +37,20 @@ namespace Clawdock
                 tray.Balloon("Couldn't find the window for " + s.DisplayName + ".");
                 return;
             }
-            watcher.RestoreClaude();
-            if (!string.IsNullOrEmpty(s.Name) && s.Name != watcher.SessionTitle) SelectInSidebar(s.Name);
+            watcher.RestoreAgy();
+            string id = s.Id;
+            string name = s.Name;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                if (AgyWatcher.OpenConversationInAntigravity(id, name)) return;
+                if (!string.IsNullOrEmpty(name)) SelectInSidebar(name);
+            });
         }
 
-        // Best effort: click the session's entry in Claude's sidebar. Sidebar entries are plain
-        // buttons named after the session, so a session called e.g. "Settings" could match an
-        // action button: only click when exactly one candidate exists, never in a toolbar.
+        // Fallback if CDP is unavailable: click the session's entry in Antigravity's sidebar via UI Automation.
         static void SelectInSidebar(string name)
         {
-            IntPtr h = Native.FindClaudeWindow();
+            IntPtr h = Native.FindAgyWindow();
             if (h == IntPtr.Zero) return;
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -59,12 +63,12 @@ namespace Clawdock
                     foreach (AutomationElement e in win.FindAll(TreeScope.Descendants, named))
                     {
                         var type = e.Current.ControlType;
-                        if (type != ControlType.Button && type != ControlType.ListItem && type != ControlType.TreeItem) continue;
+                        if (type != ControlType.Button && type != ControlType.Hyperlink && type != ControlType.ListItem && type != ControlType.TreeItem) continue;
                         var parent = walker.GetParent(e);
                         if (parent != null && (parent.Current.ControlType == ControlType.ToolBar || parent.Current.ControlType == ControlType.MenuBar)) continue;
                         candidates.Add(e);
                     }
-                    if (candidates.Count != 1) return;
+                    if (candidates.Count == 0) return;
                     object pattern;
                     if (candidates[0].TryGetCurrentPattern(InvokePattern.Pattern, out pattern)) ((InvokePattern)pattern).Invoke();
                     else if (candidates[0].TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern)) ((SelectionItemPattern)pattern).Select();
@@ -93,7 +97,7 @@ namespace Clawdock
             if (watcher.InVoice) watcher.EndVoice();
             ReleasePending(null);
             alerts.Clear();
-            questions.Clear(); // they're still in Claude; the notch just stops asking
+            questions.Clear(); // they're still in Antigravity; the notch just stops asking
             var d = settings.DismissDuration;
             dismissedUntil = d == TimeSpan.Zero ? DateTime.MaxValue : DateTime.Now + d;
             Refresh();
@@ -102,7 +106,7 @@ namespace Clawdock
         string shownKind = "";
 
         // The request on the notch, and only that one, so any others waiting behind it stay:
-        // to Claude's own prompt (quick voice's is a no, noted in its chat).
+        // to Antigravity's own prompt (quick voice's is a no, noted in its chat).
         void CloseShownRequest()
         {
             if (pending.Count > 0) HandBack(pending[0]);
@@ -129,25 +133,24 @@ namespace Clawdock
         // Twice in a row: the text box instead of the microphone the first press opened.
         void OnShortcutTwice()
         {
-            if (settings.VoiceMode == "quick") quick.OpenTyping();
+            if (settings.VoiceMode == "type") PromptSender.OpenQuickEntry(settings.NewChatLink);
+            else quick.OpenTyping();
         }
 
         void OnShortcut()
         {
-            if (settings.VoiceMode == "quick")
+            string mode = settings.VoiceMode;
+            if (mode == "type" || (mode == "voice-or-type" && !VoiceLauncher.HasMicrophone()))
             {
-                // This cuts off the question that's waiting, so say so before its turn moves up.
-                if (quick.State == QuickVoice.Phase.Thinking || quick.State == QuickVoice.Phase.Answering)
-                    foreach (var p in pending.ToArray())
-                        if (QuickVoice.IsVoiceFolder(p.Cwd)) Decline(p, "Stopped before you answered");
-                quick.Press();
+                PromptSender.OpenQuickEntry(settings.NewChatLink);
                 return;
             }
-            if (watcher.InVoice) return; // already talking
-            string mode = settings.VoiceMode;
-            // Typing goes to Claude's own quick entry (Ctrl+Alt+Space).
-            if (mode == "type" || (mode == "voice-or-type" && !VoiceLauncher.HasMicrophone())) PromptSender.OpenQuickEntry(settings.NewChatLink);
-            else VoiceLauncher.StartAsync(settings.NewChatLink);
+            // Both "quick" (answer on the notch) and "voice" / "voice-or-type" (speak to start a new chat in Antigravity)
+            // use the notch's speech recognizer.
+            if (quick.State == QuickVoice.Phase.Thinking || quick.State == QuickVoice.Phase.Answering)
+                foreach (var p in pending.ToArray())
+                    if (QuickVoice.IsVoiceFolder(p.Cwd)) Decline(p, "Stopped before you answered");
+            quick.Press();
         }
     }
 }

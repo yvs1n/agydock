@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Deciding what the notch shows.
     partial class Controller
@@ -17,13 +17,13 @@ namespace Clawdock
             var now = DateTime.Now;
             sessions = hub.Build(scanner.Latest, now);
             sessions.RemoveAll(x => QuickVoice.IsVoiceFolder(x.Cwd)); // quick voice's own session
-            bool looking = watcher.ClaudeInFront || ForegroundIsTerminalOf(null);
+            bool looking = watcher.AgyInFront || ForegroundIsTerminalOf(null);
             if (looking && !wasLooking && settings.DismissFor == "return") dismissedUntil = DateTime.MinValue;
             wasLooking = looking;
 
-            // A held request goes back to Claude's own prompt when you go and look at that chat.
+            // A held request goes back to Antigravity's own prompt when you go and look at that chat.
             // Before the hook times out it does too, and the notch keeps saying it's waiting.
-            // Quick voice's are only yours to answer here: looking at Claude changes nothing.
+            // Quick voice's are only yours to answer here: looking at Antigravity changes nothing.
             foreach (var p in pending.ToArray())
             {
                 if (p.Settled) { pending.Remove(p); continue; }
@@ -60,7 +60,7 @@ namespace Clawdock
                 st.MorePending = pending.Count - 1;
                 string project = QuickVoice.IsVoiceFolder(p.Cwd) ? "Quick voice" : ProjectName(p.Cwd);
                 st.Title = "Allow " + (p.Tool == "" ? "this" : p.Tool) + "?" + (project == "" ? "" : " · " + project);
-                st.Detail = string.IsNullOrEmpty(p.Detail) ? "Claude Code wants to continue" : p.Detail;
+                st.Detail = string.IsNullOrEmpty(p.Detail) ? "Antigravity wants to continue" : p.Detail;
                 st.Owner = p;
                 st.Choices = new List<string> { "Deny", "Allow" };
                 st.Primary = 1;
@@ -72,7 +72,7 @@ namespace Clawdock
                 st.Title = alert.Title;
                 st.Detail = alert.Detail;
                 st.Owner = alert;
-                st.Choices = new List<string> { alert.Terminal ? "Open terminal" : "Open Claude" };
+                st.Choices = new List<string> { alert.Terminal ? "Open terminal" : "Open Antigravity" };
                 st.Primary = 0;
                 st.MorePending = alerts.Count - 1;
             }
@@ -85,7 +85,7 @@ namespace Clawdock
             {
                 var qs = sessions.Find(x => x.Id == question.SessionId);
                 st.Kind = "question";
-                st.Title = "Claude asks · " + (qs != null ? qs.DisplayName : ProjectName(question.Cwd));
+                st.Title = "Antigravity asks · " + (qs != null ? qs.DisplayName : ProjectName(question.Cwd));
                 st.Detail = question.Ask;
                 st.Owner = question;
                 st.Choices = new List<string>(question.Labels);
@@ -112,7 +112,7 @@ namespace Clawdock
                 // A turn running in the app that no session file or hook reports (e.g. a chat).
                 st.Kind = "session";
                 st.Busy = true;
-                st.Title = string.IsNullOrEmpty(watcher.SessionTitle) ? "Claude" : watcher.SessionTitle;
+                st.Title = string.IsNullOrEmpty(watcher.SessionTitle) ? "Antigravity" : watcher.SessionTitle;
                 st.Detail = "Working " + SessionTracker.Clock(now - watcher.WorkingSince);
                 st.Short = SessionTracker.Clock(now - watcher.WorkingSince);
                 st.Mood = MascotMood.Thinking;
@@ -128,13 +128,13 @@ namespace Clawdock
             else if (now < dismissedUntil || fullscreenBlock || looking) st.Visible = false;
             else if (voice || st.Kind == "question") st.Visible = true;
             else if (settings.ShowWhen == "alerts") st.Visible = false;
-            else if (settings.ShowWhen == "away") st.Visible = watcher.ClaudeOpen || sessions.Count > 0;
-            else st.Visible = ongoing || (watcher.ClaudeOpen && watcher.ClaudeMinimized);
+            else if (settings.ShowWhen == "away") st.Visible = watcher.AgyOpen || sessions.Count > 0;
+            else st.Visible = ongoing || (watcher.AgyOpen && watcher.AgyMinimized);
 
             notch.Render(st);
             shownKind = st.Visible ? st.Kind : "";
             Hotkeys.WatchEscape = shownKind == "quick" ? !settings.QuickMinimized || quick.Speaking || quick.FollowingUp || quick.Typing || quick.InTurn : shownKind == "alert" || shownKind == "question";
-            tray.SetStatus(st.Kind == "alert" ? "Needs permission" : st.Kind == "quick" ? "Quick voice" : st.Kind == "question" ? "Claude asked you something" : voice ? "Voice conversation" : primary != null && primary.Busy ? "Working: " + primary.DisplayName : "Idle");
+            tray.SetStatus(st.Kind == "alert" ? "Needs permission" : st.Kind == "quick" ? "Quick voice" : st.Kind == "question" ? "Antigravity asked you something" : voice ? "Voice conversation" : primary != null && primary.Busy ? "Working: " + primary.DisplayName : "Idle");
         }
 
         // Quick voice as a small bar (remembered for next time), or the whole conversation.
@@ -176,6 +176,7 @@ namespace Clawdock
                 case QuickVoice.Phase.Error:
                     st.Title = "Quick voice";
                     st.QuickStatus = quick.Status;
+                    st.Mood = MascotMood.Alert;
                     break;
                 default:
                     st.Answering = quick.Answer != "";
@@ -183,7 +184,7 @@ namespace Clawdock
                     st.Mood = quick.Speaking || quick.State == QuickVoice.Phase.Answering ? MascotMood.Speaking
                         : quick.State == QuickVoice.Phase.Thinking ? quick.ThinkingMood
                         : MascotMood.Idle;
-                    st.Title = quick.State == QuickVoice.Phase.Thinking ? (quick.Status != "" ? quick.Status : "Thinking…") : quick.Speaking ? "Speaking" : settings.QuickMinimized ? "Ready" : "Claude";
+                    st.Title = quick.State == QuickVoice.Phase.Thinking ? (quick.Status != "" ? quick.Status : "Thinking…") : quick.Speaking ? "Speaking" : settings.QuickMinimized ? "Ready" : "Antigravity";
                     st.QuickStatus = quick.State == QuickVoice.Phase.Thinking ? quick.Status : quick.Notice;
                     break;
             }
@@ -208,7 +209,7 @@ namespace Clawdock
             if (!string.IsNullOrEmpty(title)) s = sessions.Find(x => x.Desktop && x.Name == title && (x.Busy || x.JustFinished));
             if (s == null) s = sessions.Find(x => x.Busy);
             if (s == null) s = sessions.Find(x => x.JustFinished);
-            if (s == null && watcher.ClaudeMinimized && !string.IsNullOrEmpty(title))
+            if (s == null && watcher.AgyMinimized && !string.IsNullOrEmpty(title))
                 s = sessions.Find(x => x.Desktop && x.Name == title && DateTime.Now - x.Updated < TimeSpan.FromMinutes(30));
             return s;
         }
@@ -227,15 +228,15 @@ namespace Clawdock
         }
 
         // Is the user looking at this session right now (that chat in the app, or its terminal)?
-        // Claude being in front on another chat doesn't count: the prompt wouldn't be on screen.
+        // Antigravity being in front on another chat doesn't count: the prompt wouldn't be on screen.
         // When it can't be told, the answer is ifUnsure, and a request that stays on the notch
         // can still be answered there.
         bool LookingAt(string sid, bool ifUnsure = false)
         {
             var s = sid == null ? null : sessions.Find(x => x.Id == sid);
-            if (s == null) return ifUnsure && (watcher.ClaudeInFront || ForegroundIsTerminalOf(null));
+            if (s == null) return ifUnsure && (watcher.AgyInFront || ForegroundIsTerminalOf(null));
             if (!s.Desktop) return ForegroundIsTerminalOf(s);
-            if (!watcher.ClaudeInFront) return false;
+            if (!watcher.AgyInFront) return false;
             if (string.IsNullOrEmpty(s.Name) || string.IsNullOrEmpty(watcher.SessionTitle)) return ifUnsure;
             return s.Name == watcher.SessionTitle;
         }

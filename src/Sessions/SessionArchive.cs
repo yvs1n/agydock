@@ -5,9 +5,9 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Quick voice's memory of every Claude Code session on this PC, running or finished: a short
+    // Quick voice's memory of every Antigravity session on this PC, running or finished: a short
     // digest of each transcript and one index of them, in the voice folder, for it to read and
     // search. The first run reads everything in the background. After that only transcripts
     // that changed are read again.
@@ -46,7 +46,9 @@ namespace Clawdock
             int done = 0;
             foreach (var t in files)
             {
-                string id = Path.GetFileNameWithoutExtension(t.FullName);
+                string id = t.Name.Equals("transcript.jsonl", StringComparison.OrdinalIgnoreCase) && t.Directory != null && t.Directory.Parent != null && t.Directory.Parent.Parent != null
+                    ? t.Directory.Parent.Parent.Name
+                    : Path.GetFileNameWithoutExtension(t.FullName);
                 string name = (id.Length > 8 ? id.Substring(0, 8) : id) + ".md";
                 string path = Path.Combine(digests, name);
                 keep.Add(name);
@@ -75,27 +77,95 @@ namespace Clawdock
         static List<FileInfo> Transcripts()
         {
             var list = new List<FileInfo>();
-            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "projects");
-            if (!Directory.Exists(root)) return list;
-            foreach (string dir in Directory.GetDirectories(root))
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            // 1. Antigravity Desktop
+            string agyRoot = Path.Combine(userProfile, ".gemini", "antigravity", "brain");
+            if (Directory.Exists(agyRoot))
             {
-                if (dir.EndsWith("-Clawdock-voice", StringComparison.OrdinalIgnoreCase) || dir.EndsWith("-ClaudeNotch-voice", StringComparison.OrdinalIgnoreCase) || dir.EndsWith("-Wrenlet-voice", StringComparison.OrdinalIgnoreCase)) continue;
-                foreach (string f in Directory.GetFiles(dir, "*.jsonl")) list.Add(new FileInfo(f));
+                foreach (string dir in Directory.GetDirectories(agyRoot))
+                {
+                    string f = Path.Combine(dir, ".system_generated", "logs", "transcript.jsonl");
+                    if (File.Exists(f)) list.Add(new FileInfo(f));
+                }
             }
+
+            // 2. Antigravity CLI
+            string cliRoot = Path.Combine(userProfile, ".gemini", "antigravity-cli", "brain");
+            if (Directory.Exists(cliRoot))
+            {
+                foreach (string dir in Directory.GetDirectories(cliRoot))
+                {
+                    string f = Path.Combine(dir, ".system_generated", "logs", "transcript.jsonl");
+                    if (File.Exists(f)) list.Add(new FileInfo(f));
+                }
+            }
+
+            // 3. Legacy Antigravity projects
+            string legacyRoot = Path.Combine(userProfile, ".agent", "projects");
+            if (Directory.Exists(legacyRoot))
+            {
+                foreach (string dir in Directory.GetDirectories(legacyRoot))
+                {
+                    if (dir.EndsWith("-AgyDock-voice", StringComparison.OrdinalIgnoreCase) ||
+                        dir.EndsWith("-AgyDock-voice", StringComparison.OrdinalIgnoreCase) ||
+                        dir.EndsWith("-OldNotch-voice", StringComparison.OrdinalIgnoreCase) ||
+                        dir.EndsWith("-Wrenlet-voice", StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (string f in Directory.GetFiles(dir, "*.jsonl")) list.Add(new FileInfo(f));
+                }
+            }
+
             list.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
             return list;
         }
 
-        // The titles the Claude app shows in its sidebar, by the transcripts they belong to.
+        // The titles Antigravity displays in its session list, by conversation id.
         static Dictionary<string, Known> ReadAppSessions()
         {
             var known = new Dictionary<string, Known>(StringComparer.OrdinalIgnoreCase);
-            var roots = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude") };
-            string store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+            // 1. Antigravity conversation_summaries.db
+            string dbPath = Path.Combine(userProfile, ".gemini", "antigravity", "conversation_summaries.db");
+            if (File.Exists(dbPath))
+            {
+                IntPtr db;
+                byte[] pathBytes = Encoding.UTF8.GetBytes(dbPath + "\0");
+                if (SessionScanner.SqliteNative.Open(pathBytes, out db, SessionScanner.SqliteNative.SQLITE_OPEN_READONLY, IntPtr.Zero) == SessionScanner.SqliteNative.SQLITE_OK)
+                {
+                    try
+                    {
+                        byte[] sql = Encoding.UTF8.GetBytes("SELECT conversation_id, title, killed FROM conversation_summaries;\0");
+                        IntPtr stmt;
+                        if (SessionScanner.SqliteNative.Prepare(db, sql, sql.Length, out stmt, IntPtr.Zero) == SessionScanner.SqliteNative.SQLITE_OK)
+                        {
+                            try
+                            {
+                                while (SessionScanner.SqliteNative.Step(stmt) == SessionScanner.SqliteNative.SQLITE_ROW)
+                                {
+                                    string id = SessionScanner.SqliteNative.Utf8String(SessionScanner.SqliteNative.ColumnText(stmt, 0));
+                                    string title = SessionScanner.SqliteNative.Utf8String(SessionScanner.SqliteNative.ColumnText(stmt, 1));
+                                    int killed = SessionScanner.SqliteNative.ColumnInt(stmt, 2);
+                                    if (!string.IsNullOrEmpty(id))
+                                    {
+                                        known[id] = new Known { Title = title, Archived = killed != 0 };
+                                    }
+                                }
+                            }
+                            finally { SessionScanner.SqliteNative.Finalize(stmt); }
+                        }
+                    }
+                    finally { SessionScanner.SqliteNative.Close(db); }
+                }
+            }
+
+            // 2. Legacy Antigravity session store fallback
+            var roots = new List<string> { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Antigravity") };
+            string store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Antigravity-Data");
             if (Directory.Exists(store)) roots.AddRange(Directory.GetDirectories(store));
             foreach (string root in roots)
             {
-                string dir = Path.Combine(root, "claude-code-sessions");
+                string dir = Path.Combine(root, "agent-code-sessions");
                 if (!Directory.Exists(dir)) continue;
                 foreach (string file in Directory.GetFiles(dir, "*.json", SearchOption.AllDirectories))
                 {
@@ -105,13 +175,9 @@ namespace Clawdock
                         if (d == null) continue;
                         var k = new Known { Title = Json.Str(d, "title"), Archived = Json.Str(d, "isArchived") == "True" };
                         string id = Json.Str(d, "cliSessionId");
-                        if (id != "") known[id] = k;
-                        object prior;
-                        if (d.TryGetValue("priorCliSessionIds", out prior) && prior is System.Collections.IEnumerable && !(prior is string))
-                            foreach (object o in (System.Collections.IEnumerable)prior)
-                                if (o is string) known[(string)o] = k;
+                        if (id != "" && !known.ContainsKey(id)) known[id] = k;
                     }
-                    catch { } // being written right now; next time
+                    catch { }
                 }
             }
             return known;
@@ -161,7 +227,7 @@ namespace Clawdock
 
         static void WriteIndex(string folder, List<Row> rows, int done, int total)
         {
-            var t = new StringBuilder("# Every Claude Code session on this PC, most recent first\n\n");
+            var t = new StringBuilder("# Every Antigravity session on this PC, most recent first\n\n");
             if (done < total) t.Append("Still being read: " + done + " of " + total + " so far, so this list isn't complete yet.\n\n");
             foreach (var r in rows)
             {

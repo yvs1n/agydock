@@ -16,7 +16,7 @@ body:
       options:
         - Sessions on the notch
         - Permission requests
-        - Claude's questions
+        - Antigravity's questions
         - Quick voice or typing
         - New projects
         - Settings or install
@@ -26,8 +26,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Clawdock version
-      description: Right-click Clawdock.exe, then Properties, then Details.
+      label: AgyDock version
+      description: Right-click AgyDock.exe, then Properties, then Details.
     validations:
       required: true
   - type: input
@@ -36,12 +36,12 @@ body:
       label: Windows version
       placeholder: Windows 11 24H2
   - type: dropdown
-    id: claude
+    id: antigravity
     attributes:
       label: Where does the session run?
       options:
-        - Claude desktop app
-        - Claude Code in a terminal
+        - Antigravity desktop app
+        - agy CLI in a terminal
         - Both
         - Not relevant
   - type: textarea
@@ -49,6 +49,6 @@ body:
     attributes:
       label: Log
       description: >-
-        The end of %LOCALAPPDATA%\Clawdock\Clawdock.log, if it has anything useful.
+        The end of %LOCALAPPDATA%\AgyDock\AgyDock.log, if it has anything useful.
         Check it for anything private first.
       render: text

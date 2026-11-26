@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // What the notch should show; built by the Controller every refresh.
     class NotchState
@@ -29,14 +29,14 @@ namespace Clawdock
         public bool QuickCanClear;            // a private chat, which can be cleared
         public bool QuickTyping;              // the text box is open
         public MascotMood Mood;               // what the mascot acts out
-        public string Title = "Claude", Detail = "", Short = ""; // Short: "4:12 · 3/5", for the compact style
+        public string Title = "Antigravity", Detail = "", Short = ""; // Short: "4:12 · 3/5", for the compact style
         public bool Busy, JustFinished, Muted;
         public int Done, Total;
         public DateTime VoiceStarted;
         public HookServer.Pending Pending;  // a request waiting for Allow / Deny
         public int MorePending;
         // Buttons under the text: Deny / Allow for a permission request, or the choices of a
-        // question Claude asked. Owner is what they answer; Primary is drawn in clay.
+        // question Antigravity asked. Owner is what they answer; Primary is drawn in clay.
         public object Owner;
         public List<string> Choices = new List<string>();
         public int Primary = -1;

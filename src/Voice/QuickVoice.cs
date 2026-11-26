@@ -10,18 +10,18 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Quick voice: push to talk, answered on the notch.
     //
     // The shortcut starts listening (Windows speech recognition). Hold it and let go when you're
-    // done, or press it once and stop talking. What you said goes to a Claude Code session
-    // running in the background (`claude -p` with stream-json in and out, kept warm between
+    // done, or press it once and stop talking. What you said goes to a Antigravity session
+    // running in the background (`agent -p` with stream-json in and out, kept warm between
     // questions so follow-ups have context), and its answer streams onto the notch and is read
     // aloud sentence by sentence. Pressing the shortcut again while it answers cuts it off and
     // listens again.
     //
-    // The answers follow ~/.claude/skills/voice-replies/SKILL.md (written on first use, yours to
+    // The answers follow ~/.agent/skills/voice-replies/SKILL.md (written on first use, yours to
     // edit), passed as an appended system prompt so it always applies.
     partial class QuickVoice
     {
@@ -56,10 +56,10 @@ namespace Clawdock
         MicRecorder mic;                    // the built-in engine records, then transcribes
         bool listeningLocal, voiced, transcribing;
         int listenId;                       // which press a transcription belongs to
-        string runningConfig;               // the settings the running Claude Code was started with
+        string runningConfig;               // the settings the running Antigravity was started with
         SpeechSynthesizer voice;
-        Process claude;
-        Stream claudeIn;
+        Process agent;
+        Stream agentIn;
         readonly object gate = new object();
         volatile int ignoreTurns; // answers still coming for questions you cut off
         bool held, holdDecided, stopping;
@@ -84,10 +84,12 @@ namespace Clawdock
         // How loud you are while it listens, 0..1; -1 when it can't be measured (Windows recognition).
         public double InputLevel { get { return State != Phase.Listening ? 0 : listeningLocal ? Level : -1; } }
         public bool MicReady { get; private set; }  // audio is coming in (the microphone takes a moment to start)
-        public string HookExe { get; set; }         // Clawdock.exe, for approving tools from the notch
+        public string HookExe { get; set; }         // AgyDock.exe, for approving tools from the notch
         public Func<List<SessionBrief.Entry>> LiveSessions { get; set; } // your other sessions, for the snapshot
         public event Action<string, string> SessionMessageWanted;  // session id, message: needs your OK before it's sent
-        public event Action<string, string, string, string> NewProjectWanted; // name, model, effort, first message: needs your OK before it's started
+        public event Action<string, string, string, string, bool> NewProjectWanted; // name, model, effort, first message, background: needs your OK before it's started
+        public event Action<string, string, string> OpenChatWanted; // id, name, project: switch to conversation in Antigravity
+        public event Action<string, string, string, string, bool> TypeChatWanted; // id, name, project, text, send: type into prompt box (and optionally send)
 
         public Func<bool> KeepOpen { get; set; }    // the answer stays while this is true (you're reading it)
         public Func<bool> Persist { get; set; }     // and doesn't time out at all while this is true (minimized)
@@ -104,12 +106,12 @@ namespace Clawdock
             }
         }
 
-        // Claude is using this, or you're talking to it, rather than an answer just sitting there.
+        // Antigravity is using this, or you're talking to it, rather than an answer just sitting there.
         public bool InUse { get { return Speaking || State == Phase.Listening || State == Phase.Thinking || State == Phase.Answering; } }
 
         List<string> turnNotes = new List<string>();
 
-        // What came of a message to another session, for Claude to know at the next question.
+        // What came of a message to another session, for Antigravity to know at the next question.
         string tellNext;
         public void TellNext(string text) { tellNext = text; }
 
@@ -123,7 +125,7 @@ namespace Clawdock
 
         public static readonly string Folder = Path.Combine(Settings.DataDir, "voice");
 
-        // A hook event from quick voice's own Claude Code session (not one of your sessions).
+        // A hook event from quick voice's own Antigravity session (not one of your sessions).
         public static bool IsVoiceFolder(string cwd)
         {
             if (string.IsNullOrEmpty(cwd)) return false;
@@ -133,10 +135,16 @@ namespace Clawdock
         // Tools that only look things up go ahead without asking; anything that acts asks on the notch.
         public static bool SafeTool(string tool)
         {
+            if (string.IsNullOrEmpty(tool)) return false;
             switch (tool)
             {
                 case "WebSearch": case "WebFetch": case "Read": case "Glob": case "Grep": case "LS":
                 case "Skill": case "ToolSearch": case "TodoWrite": case "TaskCreate": case "TaskUpdate": case "TaskList": case "TaskGet":
+                case "read_file": case "read_resource": case "list_resources":
+                case "search_web": case "search_marketplace": case "list_plugin_accounts":
+                case "grep_search": case "find_by_name": case "list_dir":
+                case "view_file": case "view_file_outline": case "view_code_item":
+                case "update_plan": case "wrap_up":
                     return true;
             }
             if (!tool.StartsWith("mcp__", StringComparison.Ordinal)) return false;
@@ -200,7 +208,7 @@ namespace Clawdock
         {
             StopSpeaking();
             StopRecognizer();
-            KillClaude();
+            KillAgy();
         }
 
 

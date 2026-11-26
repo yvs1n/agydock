@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // What quick voice asks for: messaging sessions and starting new projects.
     partial class Controller
@@ -64,22 +64,23 @@ namespace Clawdock
                 quick.TellNext("Your message wasn't sent: " + name + " has ended.");
                 return;
             }
-            // Only into the chat it was meant for: unless that chat is confirmed open, you paste it.
-            bool typeable = s.Desktop && !string.IsNullOrEmpty(s.Name) && sessions.FindAll(x => x.Name == s.Name).Count == 1;
-            OpenSession(s);
-            if (!typeable) { OnClipboard(name, message); return; }
+            // Only into the chat it was meant for: navigate directly by ID first, then send.
+            bool typeable = s.Desktop && !string.IsNullOrEmpty(s.Name);
+            watcher.RestoreAgy();
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                bool open = false;
+                bool navigated = s.Desktop && AgyWatcher.OpenConversationInAntigravity(s.Id, s.Name);
+                bool open = navigated;
                 for (int waited = 0; !open && waited < 4000; waited += 200)
                 {
                     open = watcher.SessionTitle == s.Name;
                     if (!open) Thread.Sleep(200);
                 }
+                if (navigated) Thread.Sleep(200);
                 ui.BeginInvoke(new Action(() =>
                 {
-                    if (!open) { OnClipboard(name, message); return; }
+                    if (!typeable || !open) { OpenSession(s); OnClipboard(name, message); return; }
                     PromptSender.ToDesktop(message, null);
                     quick.AddNote("Sent to " + name);
                     quick.TellNext("Your message to " + name + " was sent. Its reply will show up in the session snapshot.");
@@ -87,8 +88,80 @@ namespace Clawdock
             });
         }
 
+        void OnOpenChatWanted(string id, string name, string project)
+        {
+            var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string targetId = id;
+                string displayName = !string.IsNullOrEmpty(name) ? name : project;
+                if (string.IsNullOrEmpty(targetId))
+                {
+                    var match = AgyWatcher.FindConversation(!string.IsNullOrEmpty(name) ? name : project);
+                    if (match != null) { targetId = match.Id; if (string.IsNullOrEmpty(displayName)) displayName = match.Title; }
+                }
+
+                bool opened = AgyWatcher.OpenConversationInAntigravity(targetId, displayName);
+                watcher.RestoreAgy();
+                ui.BeginInvoke(new Action(() =>
+                {
+                    if (opened)
+                    {
+                        quick.AddNote("Opened " + displayName);
+                        quick.TellNext("I've opened the " + displayName + " chat in Antigravity.");
+                    }
+                    else
+                    {
+                        quick.AddNote("Couldn't find " + displayName);
+                        quick.TellNext("I couldn't locate the chat " + displayName + " in Antigravity.");
+                    }
+                }));
+            });
+        }
+
+        void OnTypeChatWanted(string id, string name, string project, string text, bool send)
+        {
+            var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                string targetId = id;
+                string displayName = !string.IsNullOrEmpty(name) ? name : project;
+                if (string.IsNullOrEmpty(targetId))
+                {
+                    var match = AgyWatcher.FindConversation(!string.IsNullOrEmpty(name) ? name : project);
+                    if (match != null) { targetId = match.Id; if (string.IsNullOrEmpty(displayName)) displayName = match.Title; }
+                }
+
+                if (!string.IsNullOrEmpty(targetId) || !string.IsNullOrEmpty(displayName))
+                {
+                    AgyWatcher.OpenConversationInAntigravity(targetId, displayName);
+                    Thread.Sleep(200);
+                }
+
+                bool ok = AgyWatcher.TypeInAntigravity(text, submit: send);
+                watcher.RestoreAgy();
+
+                ui.BeginInvoke(new Action(() =>
+                {
+                    if (ok)
+                    {
+                        string action = send ? "Sent to " : "Typed in ";
+                        quick.AddNote(action + displayName);
+                        quick.TellNext(send
+                            ? "I've sent your message to " + displayName + " in Antigravity."
+                            : "I've typed your message into " + displayName + " without sending it so you can review it.");
+                    }
+                    else
+                    {
+                        quick.AddNote("Couldn't type in " + displayName);
+                        quick.TellNext("I opened " + displayName + ", but couldn't access the prompt box.");
+                    }
+                }));
+            });
+        }
+
         // Quick voice wants to start a new project. Nothing is made until you press Allow.
-        void OnNewProjectWanted(string wanted, string model, string effort, string first)
+        void OnNewProjectWanted(string wanted, string model, string effort, string first, bool background)
         {
             model = model.ToLowerInvariant();
             effort = effort.ToLowerInvariant();
@@ -113,40 +186,54 @@ namespace Clawdock
             {
                 SessionId = "", Tool = "starting a new project", Cwd = QuickVoice.Folder,
                 Detail = name + (first == "" ? "" : ": " + first.Replace("\r", " ").Replace("\n", " ")),
-                FullDetail = "Project: " + name + "\n\nFolder: " + folder + "\n\nPermission mode: " + (auto ? "Auto" : "the Claude app's default")
+                FullDetail = "Project: " + name + "\n\nFolder: " + folder + "\n\nPermission mode: " + (auto ? "Auto" : "the Antigravity app's default")
                     + "\n\nModel: " + (model == "" ? "your default" : model == "fable" ? "fable (uses usage credits)" : model)
-                    + "\n\nEffort: " + (effort == "" ? "the Claude app's default" : effort)
+                    + "\n\nEffort: " + (effort == "" ? "the Antigravity app's default" : effort)
                     + "\n\nFirst message:\n" + (first == "" ? "(none)" : first),
             };
             request.Decided = allow =>
             {
-                if (allow) StartProject(name, folder, model, effort, first, auto);
+                if (allow) StartProject(name, folder, model, effort, first, auto, background);
                 else quick.TellNext("The user didn't allow the new project " + name + ", so it wasn't started.");
             };
             pending.Add(request);
             Refresh();
         }
 
-        void StartProject(string name, string folder, string model, string effort, string first, bool auto)
+        void StartProject(string name, string folder, string model, string effort, string first, bool auto, bool background)
         {
             quick.AddNote("Starting " + name + "…");
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             ThreadPool.QueueUserWorkItem(_ =>
             {
-                string id = ProjectStarter.Create(folder, name, model);
+                // In background mode, execute the initial prompt directly headlessly via agy stdio!
+                string id = ProjectStarter.Create(folder, name, model, background ? first : null);
                 if (id == null)
                 {
                     ui.BeginInvoke(new Action(() =>
                     {
                         quick.AddNote("Couldn't start " + name);
-                        quick.TellNext("The project " + name + " couldn't be started. Say so, and that the reason is in Clawdock's log.");
+                        quick.TellNext("The project " + name + " couldn't be started. Say so, and that the reason is in AgyDock's log.");
                     }));
                     return;
                 }
-                VoiceLauncher.OpenLink("claude://resume?session=" + id);
-                // Only into the new chat: unless it's confirmed open, the mode stays and you paste.
+
+                if (background)
+                {
+                    ui.BeginInvoke(new Action(() =>
+                    {
+                        quick.AddNote("Started " + name + " in background");
+                        quick.TellNext("The project " + name + " was created in " + folder + " and started in the background without disturbing your screen.");
+                    }));
+                    return;
+                }
+
+                // If foreground requested, open Antigravity cleanly
+                watcher.RestoreAgy();
+                AgyWatcher.OpenConversationInAntigravity(id, name);
+
                 bool open = false;
-                for (int waited = 0; !open && waited < 15000; waited += 200)
+                for (int waited = 0; !open && waited < 10000; waited += 200)
                 {
                     open = watcher.SessionTitle == name;
                     if (!open) Thread.Sleep(200);
@@ -157,15 +244,18 @@ namespace Clawdock
                     quick.AddNote("Made " + folder);
                     if (auto && !autoOn) quick.AddNote("Couldn't turn on Auto mode: choose it under the prompt box");
                     if (!open && effort != "") quick.AddNote("Couldn't set the effort: use /effort " + effort + " in the chat");
-                    if (!open && first != "") { OnClipboard(name, first); return; }
-                    if (!open) { quick.TellNext("The project " + name + " was started and should be opening in the Claude app."); return; }
-                    // The app only takes the effort as a command in the chat, so it goes first.
-                    var messages = new List<string>();
-                    if (effort != "") messages.Add("/effort " + effort);
-                    if (first != "") messages.Add(first);
-                    if (messages.Count > 0) PromptSender.ToDesktopInOrder(messages);
-                    if (first != "") quick.AddNote("Sent the first message to " + name);
-                    quick.TellNext("The project " + name + " was started in " + folder + " and opened in the Claude app" + (first != "" ? ", with the first message sent." : "."));
+                    if (!string.IsNullOrEmpty(first))
+                    {
+                        if (AgyWatcher.TypeInAntigravity(first, true))
+                        {
+                            quick.AddNote("Sent the first message to " + name);
+                        }
+                        else
+                        {
+                            OnClipboard(name, first);
+                        }
+                    }
+                    quick.TellNext("The project " + name + " was started in " + folder + " and opened in the Antigravity app" + (first != "" ? ", with the first message sent." : "."));
                 }));
             });
         }

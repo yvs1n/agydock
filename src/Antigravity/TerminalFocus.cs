@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Finds the window a terminal session of Claude Code runs in, so the notch can bring it
-    // to the front. The claude process itself has no window; the first ancestor process that
+    // Finds the window a terminal session of Antigravity runs in, so the notch can bring it
+    // to the front. The agent process itself has no window; the first ancestor process that
     // does is the terminal (Windows Terminal, the classic console, VS Code, ...).
     static class TerminalFocus
     {

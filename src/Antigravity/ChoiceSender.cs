@@ -4,9 +4,9 @@ using System.Diagnostics;
 using System.Threading;
 using System.Windows.Automation;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // A question Claude asked at the end of a turn in the desktop app (the "next step" box:
+    // A question Antigravity asked at the end of a turn in the desktop app (the "next step" box:
     // a question plus one or two buttons), as reported by the wrap_up hook event.
     class Question
     {
@@ -16,13 +16,13 @@ namespace Clawdock
         public List<string> Actions = new List<string>(); // app action ("commit", ...) or null for a reply
     }
 
-    // Answers a question by pressing the same button in Claude's window, so the result is
-    // exactly what clicking it there does. Claude's window can stay minimized.
+    // Answers a question by pressing the same button in Antigravity's window, so the result is
+    // exactly what clicking it there does. Antigravity's window can stay minimized.
     //   1. Look for a button with that label next to the question's text.
     //   2. If the session isn't the one on screen, select it in the sidebar and look again.
     //   3. A reply button only sends its label as your answer, so if the button can't be
     //      found, type the label into that session instead. An app action (commit, create a
-    //      PR, ...) is never guessed at: Claude is opened on the session so you can press it.
+    //      PR, ...) is never guessed at: Antigravity is opened on the session so you can press it.
     static class ChoiceSender
     {
         public static event Action<string> Failed;
@@ -65,7 +65,7 @@ namespace Clawdock
             {
                 try
                 {
-                    IntPtr h = Native.FindClaudeWindow();
+                    IntPtr h = Native.FindAgyWindow();
                     if (h != IntPtr.Zero)
                     {
                         var win = AutomationElement.FromHandle(h);
@@ -81,11 +81,11 @@ namespace Clawdock
                                 pressed = Press(win, q.Ask, label, isReply);
                             }
                         }
-                        // Claude can ignore a press that doesn't come from the mouse, so only trust
+                        // Antigravity can ignore a press that doesn't come from the mouse, so only trust
                         // it once the answer shows up: a reply as a new prompt, an app action by
                         // its box going away.
-                        if (pressed && Confirmed(win, q, label, isReply, since)) { Log.Write("Choice: pressed in Claude"); return; }
-                        Log.Write(pressed ? "Choice: Claude ignored the press" : "Choice: button not found");
+                        if (pressed && Confirmed(win, q, label, isReply, since)) { Log.Write("Choice: pressed in Antigravity"); return; }
+                        Log.Write(pressed ? "Choice: Antigravity ignored the press" : "Choice: button not found");
                     }
                     if (isReply)
                     {
@@ -98,13 +98,13 @@ namespace Clawdock
                     else
                     {
                         Dispatch(openSession);
-                        Fail("Press \"" + label + "\" in Claude: it couldn't be pressed from the notch.");
+                        Fail("Press \"" + label + "\" in Antigravity: it couldn't be pressed from the notch.");
                     }
                 }
                 catch (Exception e)
                 {
                     Log.Write("Choice: " + e.Message);
-                    Fail("Couldn't answer from the notch. Open Claude to answer.");
+                    Fail("Couldn't answer from the notch. Open Antigravity to answer.");
                 }
             });
         }

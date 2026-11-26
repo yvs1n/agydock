@@ -9,7 +9,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Building blocks for the settings pages.
     partial class SettingsWindow
@@ -110,7 +110,7 @@ namespace Clawdock
             c.Checked += (a, b) => { changed(true); Changed(); };
             c.Unchecked += (a, b) => { changed(false); Changed(); };
             var row = Row(label, help, c);
-            // The whole row flips the switch, like the Claude app's settings.
+            // The whole row flips the switch, like the Antigravity app's settings.
             row.Cursor = Cursors.Hand;
             row.MouseLeftButtonUp += (a, b) => { if (!c.IsMouseOver) c.IsChecked = c.IsChecked != true; };
             ((Grid)row).Background = Brushes.Transparent;

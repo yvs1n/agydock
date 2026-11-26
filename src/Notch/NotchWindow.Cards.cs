@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The notch: how each kind of answer card is drawn.
     partial class NotchWindow
@@ -56,14 +56,14 @@ namespace Clawdock
         static void ValueCard(StackPanel stack, QuickCard c, bool small)
         {
             if (c.Label != "") { var l = Wrapped(small ? 11 : 12.5, Theme.Dim); l.Text = c.Label; stack.Children.Add(l); }
-            var v = Wrapped(small ? 17 : 30, Brushes.White);
+            var v = Wrapped(small ? 17 : 30, Theme.Text);
             v.FontWeight = FontWeights.Bold;
             v.Text = c.Value;
             v.Margin = new Thickness(0, small ? 0 : 1, 0, 0);
             stack.Children.Add(v);
             if (c.Change != "")
             {
-                var ch = Wrapped(small ? 11.5 : 14, Brushes.White);
+                var ch = Wrapped(small ? 11.5 : 14, Theme.Text);
                 ch.Inlines.Add(ChangeRun(c, small ? 11.5 : 14));
                 stack.Children.Add(ch);
             }
@@ -105,9 +105,9 @@ namespace Clawdock
             int rows = small ? Math.Min(c.Items.Count, 3) : c.Items.Count;
             for (int i = 0; i < rows; i++)
             {
-                var name = Wrapped(small ? 12 : 14, Brushes.White);
+                var name = Wrapped(small ? 12 : 14, Theme.Text);
                 name.Text = c.Items[i].Key;
-                var value = Wrapped(small ? 12 : 14, Brushes.White);
+                var value = Wrapped(small ? 12 : 14, Theme.Text);
                 value.Text = c.Items[i].Value;
                 value.FontWeight = FontWeights.Bold;
                 value.TextAlignment = TextAlignment.Right;
@@ -138,10 +138,10 @@ namespace Clawdock
                     Child = new TextBlock
                     {
                         Text = (i + 1).ToString(), FontFamily = Theme.Font, FontSize = small ? 9.5 : 11.5, FontWeight = FontWeights.Bold,
-                        Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = Theme.Text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     },
                 };
-                var text = Wrapped(small ? 12 : 14, Brushes.White);
+                var text = Wrapped(small ? 12 : 14, Theme.Text);
                 text.Text = c.Steps[i];
                 text.Margin = new Thickness(0, small ? 0 : 1, 0, 0);
                 var row = new DockPanel { Margin = new Thickness(0, small ? 2 : 5, 0, small ? 2 : 5) };
@@ -175,7 +175,7 @@ namespace Clawdock
                 {
                     if (r == 0 && k == 0) continue;
                     bool head = r == 0, what = k == 0;
-                    var cell = Wrapped(head || what ? (small ? 11 : 12.5) : (small ? 12 : 14), head ? Brushes.White : what ? Theme.Dim : Brushes.White);
+                    var cell = Wrapped(head || what ? (small ? 11 : 12.5) : (small ? 12 : 14), head ? Theme.Text : what ? Theme.Dim : Theme.Text);
                     cell.Text = head ? c.Columns[k - 1] : c.Rows[r - 1][k];
                     cell.FontWeight = head ? FontWeights.SemiBold : what ? FontWeights.Normal : FontWeights.Bold;
                     cell.Margin = new Thickness(k == 0 ? 0 : 8, small ? 2 : 6, 0, small ? 2 : 6);
@@ -200,7 +200,7 @@ namespace Clawdock
             now.Children.Add(sign);
             var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             if (c.Label != "") { var l = Wrapped(small ? 11 : 12.5, Theme.Dim); l.Text = c.Label; right.Children.Add(l); }
-            if (c.Value != "") { var v = Wrapped(small ? 17 : 30, Brushes.White); v.FontWeight = FontWeights.Bold; v.Text = c.Value; right.Children.Add(v); }
+            if (c.Value != "") { var v = Wrapped(small ? 17 : 30, Theme.Text); v.FontWeight = FontWeights.Bold; v.Text = c.Value; right.Children.Add(v); }
             if (c.Note != "" && !small) { var n = Wrapped(12, Theme.Dim); n.Text = c.Note; right.Children.Add(n); }
             now.Children.Add(right);
             stack.Children.Add(now);
@@ -218,7 +218,7 @@ namespace Clawdock
                 s.HorizontalAlignment = HorizontalAlignment.Center;
                 s.Margin = new Thickness(0, 3, 0, 3);
                 col.Children.Add(s);
-                var t = Wrapped(12.5, Brushes.White);
+                var t = Wrapped(12.5, Theme.Text);
                 t.TextAlignment = TextAlignment.Center;
                 t.Inlines.Add(new Run(d[2]) { FontWeight = FontWeights.Bold });
                 if (d[3] != "") t.Inlines.Add(new Run(" " + d[3]) { Foreground = Theme.Dim });
@@ -233,10 +233,10 @@ namespace Clawdock
         {
             { "sun", new KeyValuePair<string, Brush>("☀", Theme.Amber) },
             { "partly", new KeyValuePair<string, Brush>("⛅", Theme.Amber) },
-            { "cloud", new KeyValuePair<string, Brush>("☁", Brushes.White) },
+            { "cloud", new KeyValuePair<string, Brush>("☁", Theme.Text) },
             { "rain", new KeyValuePair<string, Brush>("☔", Theme.Blue) },
             { "storm", new KeyValuePair<string, Brush>("⛈", Theme.Amber) },
-            { "snow", new KeyValuePair<string, Brush>("❄", Brushes.White) },
+            { "snow", new KeyValuePair<string, Brush>("❄", Theme.Text) },
             { "fog", new KeyValuePair<string, Brush>("\U0001F32B", Theme.Dim) },
             { "wind", new KeyValuePair<string, Brush>("\U0001F32C", Theme.Dim) },
             { "night", new KeyValuePair<string, Brush>("☾", Theme.Blue) },

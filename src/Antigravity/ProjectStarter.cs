@@ -6,13 +6,13 @@ using System.Text;
 using System.Threading;
 using System.Windows.Automation;
 
-namespace Clawdock
+namespace AgyDock
 {
-    // Starts a new project: a folder of its own and a Claude Code session in it, which then opens
-    // in the Claude app. Only ever after you press Allow on the notch.
+    // Starts a new project: a folder of its own and a Antigravity session in it, which then opens
+    // in the Antigravity app. Only ever after you press Allow on the notch.
     static class ProjectStarter
     {
-        const string SetupMessage = "The user just started this project from Clawdock, and their first request comes next. Reply with just: Ready.";
+        const string SetupMessage = "The user just started this project from AgyDock, and their first request comes next. Reply with just: Ready.";
         const int LongestName = 60;
         static readonly string[] ModeNames = { "Manual", "Accept edits", "Plan", "Bypass permissions" };
         static readonly HashSet<string> Reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -21,13 +21,13 @@ namespace Clawdock
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
         };
 
-        const string HaikuModel = "claude-haiku-5-5"; // the "haiku" alias can mean an older one, too old for auto mode
-        public static readonly string[] Models = { "opus", "sonnet", "haiku", "fable" };
+        const string HaikuModel = "agent-haiku-5-5"; // the "haiku" alias can mean an older one, too old for auto mode
+        public static readonly string[] Models = { "opus", "sonnet", "haiku", "fable", "flash", "argon", "hydrogen", "pro" };
         public static readonly string[] Efforts = { "low", "medium", "high", "xhigh", "max" };
 
         public static string DefaultRoot
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Claude Projects"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Antigravity Projects"); }
         }
 
         // The name as a single folder name, or "" if nothing usable is left. Never a path.
@@ -53,17 +53,27 @@ namespace Clawdock
 
         // Makes the folder and a session in it. Its setup turn has no tools, and uses the model
         // given (or your default), which the session keeps. Returns the session's id, or null. Blocks for seconds.
-        public static string Create(string folder, string name, string model)
+        public static string Create(string folder, string name, string model, string firstPrompt = null)
         {
             try
             {
-                string exe = QuickVoice.FindClaude();
-                if (exe == null) { Log.Write("New project: Claude Code wasn't found"); return null; }
+                string exe = QuickVoice.FindAgy();
+                if (exe == null) { Log.Write("New project: neither agy nor agent was found"); return null; }
                 if (!IsFree(folder)) { Log.Write("New project: the folder isn't empty"); return null; }
                 Directory.CreateDirectory(folder);
                 string id = Guid.NewGuid().ToString();
-                var args = new List<string> { "-p", "--session-id", id, "-n", name, "--tools", "", "--strict-mcp-config" };
-                if (model != "") args.AddRange(new[] { "--model", model == "haiku" ? HaikuModel : model });
+                bool isAgy = QuickVoice.IsAgy(exe);
+                List<string> args;
+                if (isAgy)
+                {
+                    args = new List<string> { "--input-format", "stream-json", "--output-format", "stream-json", "--new-project", "--project", name, "--conversation", id };
+                    if (!string.IsNullOrEmpty(model)) args.AddRange(new[] { "--model", QuickVoice.MapAgyModel(model) });
+                }
+                else
+                {
+                    args = new List<string> { "-p", "--session-id", id, "-n", name, "--tools", "", "--strict-mcp-config" };
+                    if (!string.IsNullOrEmpty(model)) args.AddRange(new[] { "--model", model == "haiku" ? HaikuModel : model });
+                }
                 var psi = new ProcessStartInfo(exe, QuickVoice.JoinArgs(args))
                 {
                     UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder,
@@ -76,7 +86,10 @@ namespace Clawdock
                     p.ErrorDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) Log.Write("New project: " + e.Data); };
                     p.BeginOutputReadLine();
                     p.BeginErrorReadLine();
-                    var bytes = new UTF8Encoding(false).GetBytes(SetupMessage);
+                    string msg = isAgy
+                        ? Json.Write(new Dictionary<string, object> { { "event", "user" }, { "message", new Dictionary<string, object> { { "role", "user" }, { "content", !string.IsNullOrEmpty(firstPrompt) ? firstPrompt : SetupMessage } } } })
+                        : (!string.IsNullOrEmpty(firstPrompt) ? firstPrompt : SetupMessage);
+                    var bytes = new UTF8Encoding(false).GetBytes(msg);
                     p.StandardInput.BaseStream.Write(bytes, 0, bytes.Length);
                     p.StandardInput.Close();
                     if (!p.WaitForExit(120000)) { try { p.Kill(); } catch { } return null; }
@@ -93,7 +106,7 @@ namespace Clawdock
         {
             try
             {
-                IntPtr hwnd = Native.FindClaudeWindow();
+                IntPtr hwnd = Native.FindAgyWindow();
                 if (hwnd == IntPtr.Zero) return false;
                 var win = AutomationElement.FromHandle(hwnd);
                 var clock = Stopwatch.StartNew();

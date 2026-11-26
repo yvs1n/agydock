@@ -2,15 +2,15 @@ using System;
 using System.IO;
 using System.Web.Script.Serialization;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Everything the settings window can change. Saved as JSON next to the installed exe's
-    // data (%LOCALAPPDATA%\Clawdock\settings.json); unknown or missing keys fall back
+    // data (%LOCALAPPDATA%\AgyDock\settings.json); unknown or missing keys fall back
     // to the defaults below, so older files keep working.
     class Settings
     {
         public static readonly string DataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clawdock");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AgyDock");
         static readonly string FilePath = Path.Combine(DataDir, "settings.json");
 
         // Shortcut
@@ -19,10 +19,10 @@ namespace Clawdock
         public int CustomKey { get; set; }            // virtual-key code
 
         // Voice and typed prompts
-        public string VoiceMode { get; set; }         // "voice-or-type" | "type" | "voice" | "quick" ("type": Claude's quick entry)
+        public string VoiceMode { get; set; }         // "voice-or-type" | "type" | "voice" | "quick" ("type": Antigravity's quick entry)
         public string NewChatLink { get; set; }
 
-        // Quick voice: push to talk, answered by a Claude Code session on the notch
+        // Quick voice: push to talk, answered by an agy CLI session on the notch
         public string QuickModel { get; set; }        // "haiku" | "sonnet" | "opus"
         public bool QuickSpeak { get; set; }          // read answers aloud
         public bool QuickFollowUp { get; set; }       // when an answer ends on a question, open the mic for the reply
@@ -30,9 +30,9 @@ namespace Clawdock
         public int QuickRate { get; set; }            // -5 (slow) .. 5 (fast)
         public string QuickEngine { get; set; }       // speech recognition: "windows" | "local" (whisper.cpp on this PC)
         public string QuickLocalModel { get; set; }   // "small" | "base"
-        public string QuickAccess { get; set; }       // "web": web search only | "full": your skills and connectors, asking on the notch | "auto": the same in Claude Code's auto mode
+        public string QuickAccess { get; set; }       // "web": web search only | "full": your skills and connectors, asking on the notch | "auto": the same in agy CLI's auto mode
         public string ProjectsFolder { get; set; }    // where new projects are made
-        public bool NewProjectAuto { get; set; }      // new projects start in Claude Code's auto mode
+        public bool NewProjectAuto { get; set; }      // new projects start in agy CLI's auto mode
         public string QuickHistory { get; set; }      // "private": not saved | "history": one VOICE_CHATS session
         public string QuickTts { get; set; }          // the voice that reads answers: "windows" | "natural" (KittenTTS on this PC) | "elevenlabs"
         public string ElevenLabsKey { get; set; }     // your ElevenLabs API key, encrypted for your Windows user (ElevenLabs.Seal)
@@ -42,6 +42,7 @@ namespace Clawdock
         public bool QuickMinimized { get; set; }      // quick voice shows as a small bar
 
         // Look and placement
+        public string Mascot { get; set; }            // "antigravity" | "astronaut"
         public string Style { get; set; }             // "classic" | "compact" | "line" | "dot"
         public string Edge { get; set; }              // "top" | "bottom" | "left" | "right"
         public double EdgeOffset { get; set; }        // 0..1 along the edge
@@ -59,7 +60,7 @@ namespace Clawdock
         // System
         public bool StartWithWindows { get; set; }
         public bool ApproveFromNotch { get; set; }
-        public bool ShowQuestions { get; set; }       // Claude's end-of-turn questions, with their buttons
+        public bool ShowQuestions { get; set; }       // Antigravity's end-of-turn questions, with their buttons
         public bool KeepHooksInstalled { get; set; }
         public bool FetchVoices { get; set; }          // a new install: download speech and voice (see VoiceSetup)
         public bool AutoUpdate { get; set; }           // install new releases from GitHub
@@ -67,10 +68,10 @@ namespace Clawdock
         public Settings()
         {
             Shortcut = "copilot";
-            CustomModifiers = 2 | 4;   // Ctrl+Shift (Ctrl+Alt+Space is Claude's own quick entry)
+            CustomModifiers = 2 | 4;   // Ctrl+Shift
             CustomKey = 0x20;          // Space
             VoiceMode = "quick";
-            NewChatLink = "claude://claude.ai/new";
+            NewChatLink = "antigravity://open";
             QuickModel = "haiku";
             QuickSpeak = true;
             QuickFollowUp = true;
@@ -87,6 +88,7 @@ namespace Clawdock
             ElevenLabsVoice = "";
             ElevenLabsVoiceName = "";
             QuickNaturalVoice = 2;
+            Mascot = "antigravity";
             Style = "classic";
             Edge = "top";
             EdgeOffset = 0.5;
@@ -99,9 +101,9 @@ namespace Clawdock
             FinishedSeconds = 12;
             ShowOverFullscreen = false;
             StartWithWindows = true;
-            ApproveFromNotch = true;
+            ApproveFromNotch = false;
             ShowQuestions = true;
-            KeepHooksInstalled = true;
+            KeepHooksInstalled = false;
             AutoUpdate = true;
         }
 
@@ -163,13 +165,14 @@ namespace Clawdock
             QuickEngine = OneOf(QuickEngine, "windows", "local");
             QuickLocalModel = OneOf(QuickLocalModel, "small", "base");
             QuickAccess = OneOf(QuickAccess, "web", "full", "auto");
-            if (string.IsNullOrWhiteSpace(ProjectsFolder) || !System.IO.Path.IsPathRooted(ProjectsFolder)) ProjectsFolder = ProjectStarter.DefaultRoot;
+            if (string.IsNullOrWhiteSpace(ProjectsFolder) || !System.IO.Path.IsPathRooted(ProjectsFolder) || ProjectsFolder.IndexOf("Claude", StringComparison.OrdinalIgnoreCase) >= 0) ProjectsFolder = ProjectStarter.DefaultRoot;
             QuickHistory = OneOf(QuickHistory, "private", "history");
             QuickTts = OneOf(QuickTts, "windows", "natural", "elevenlabs");
             if (ElevenLabsKey == null) ElevenLabsKey = "";
             if (ElevenLabsVoice == null) ElevenLabsVoice = "";
             if (ElevenLabsVoiceName == null) ElevenLabsVoiceName = "";
             if (QuickNaturalVoice < 0 || QuickNaturalVoice > 7) QuickNaturalVoice = 1;
+            Mascot = OneOf(Mascot, "antigravity", "antigravity-dark", "astronaut");
             Style = OneOf(Style, "classic", "compact", "line", "dot");
             Edge = OneOf(Edge, "top", "bottom", "left", "right");
             NotchSizeCollapsed = OneOf(NotchSizeCollapsed, "medium", "small", "large", "xlarge");
@@ -178,8 +181,8 @@ namespace Clawdock
             DismissFor = OneOf(DismissFor, "return", "15m", "1h");
             if (double.IsNaN(EdgeOffset) || EdgeOffset < 0 || EdgeOffset > 1) EdgeOffset = 0.5;
             if (FinishedSeconds < 0 || FinishedSeconds > 3600) FinishedSeconds = 12;
-            if (string.IsNullOrEmpty(NewChatLink) || !NewChatLink.StartsWith("claude://", StringComparison.OrdinalIgnoreCase))
-                NewChatLink = "claude://claude.ai/new";
+            if (string.IsNullOrEmpty(NewChatLink) || !NewChatLink.StartsWith("antigravity://", StringComparison.OrdinalIgnoreCase))
+                NewChatLink = "antigravity://open";
             if (Monitor == null) Monitor = "";
         }
 

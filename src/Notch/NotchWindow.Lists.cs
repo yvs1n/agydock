@@ -14,7 +14,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The notch: the list of sessions and the answer buttons.
     partial class NotchWindow
@@ -62,7 +62,7 @@ namespace Clawdock
                 Text = s.Desktop ? "" : "", // Laptop / CommandPrompt
                 Foreground = s.Busy ? Theme.Clay : s.JustFinished ? Theme.Green : Theme.Idle,
             };
-            var name = Text(12, Brushes.White, FontWeights.Normal);
+            var name = Text(12, Theme.Text, FontWeights.Normal);
             name.Text = s.DisplayName;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.MaxWidth = 190;
@@ -89,7 +89,7 @@ namespace Clawdock
             dock.Children.Add(middle);
 
             var row = new Border { Child = dock, Padding = new Thickness(4, 6, 4, 6), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            row.ToolTip = (s.Desktop ? "Open in the Claude app" : "Open the terminal") + (string.IsNullOrEmpty(s.Cwd) ? "" : "\n" + s.Cwd);
+            row.ToolTip = (s.Desktop ? "Open in the Antigravity app" : "Open the terminal") + (string.IsNullOrEmpty(s.Cwd) ? "" : "\n" + s.Cwd);
             AutomationProperties.SetName(row, s.DisplayName + ", " + status.Text);
             row.MouseEnter += (a, b) => row.Background = Theme.Chip;
             row.MouseLeave += (a, b) => row.Background = Brushes.Transparent;

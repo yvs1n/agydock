@@ -10,17 +10,17 @@ using System.Text;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Keeps the installed copy up to date from the project's GitHub releases. A new exe is downloaded
     // and checked in the background, then started when nothing is waiting on you. It replaces
     // this copy the way running a newer exe by hand does (see Installer).
     class Updater
     {
-        public const string Repo = "osam7a/clawdock";
+        public const string Repo = "yvs1n/agydock";
         const string LatestUrl = "https://api.github.com/repos/" + Repo + "/releases/latest";
         const string DownloadPrefix = "https://github.com/" + Repo + "/releases/download/";
-        const string AssetName = "Clawdock.exe";
+        const string AssetName = "AgyDock.exe";
         const long MostBytes = 64 * 1024 * 1024;
         static readonly TimeSpan FirstCheckAfter = TimeSpan.FromMinutes(2), CheckEvery = TimeSpan.FromHours(6);
 
@@ -175,7 +175,7 @@ namespace Clawdock
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var r = (HttpWebRequest)WebRequest.Create(url);
-            r.UserAgent = "Clawdock/" + Short(Current);
+            r.UserAgent = "AgyDock/" + Short(Current);
             r.Accept = "application/vnd.github+json, application/octet-stream";
             r.Timeout = 30000;
             r.ReadWriteTimeout = 60000;
@@ -230,7 +230,7 @@ namespace Clawdock
             AssemblyName name;
             try { name = AssemblyName.GetAssemblyName(path); }
             catch (Exception e) { throw new InvalidDataException("the download isn't this app: " + e.Message); }
-            if (name.Name != "Clawdock") throw new InvalidDataException("the download is " + name.Name);
+            if (name.Name != "AgyDock" && name.Name != "AgyDock") throw new InvalidDataException("the download is " + name.Name);
             Version want = VersionOf(release.Tag);
             if (want == null || name.Version.Major != want.Major || name.Version.Minor != want.Minor || name.Version.Build != Math.Max(0, want.Build))
                 throw new InvalidDataException("the download is version " + name.Version + ", not " + release.Tag);

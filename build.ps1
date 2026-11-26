@@ -1,4 +1,4 @@
-# Builds bin\Clawdock.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
+# Builds bin\AgyDock.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
 # No SDK or Visual Studio needed.
 # -Test builds and runs the tests in tests\ instead of the app. -Only picks tests by name.
 # -Screenshots regenerates docs\screenshots. It covers your screen for about a minute.
@@ -38,43 +38,75 @@ $sources = Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter *.cs -Recurse |
 
 if ($Test) {
     $tests = Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter *.cs | ForEach-Object FullName
-    & "$fw\csc.exe" /nologo /codepage:65001 /target:exe /main:Clawdock.Tests.TestRunner "/out:$out\Clawdock.Tests.exe" @refs @sources @tests
+    & "$fw\csc.exe" /nologo /codepage:65001 /target:exe /main:AgyDock.Tests.TestRunner "/out:$out\AgyDock.Tests.exe" @refs @sources @tests
     if ($LASTEXITCODE -ne 0) { throw 'Building the tests failed' }
-    & "$out\Clawdock.Tests.exe" @Only
+    & "$out\AgyDock.Tests.exe" @Only
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
     return
 }
 
 if ($Screenshots) {
-    & "$fw\csc.exe" /nologo /codepage:65001 /target:exe /main:Clawdock.Tools.Screenshots "/out:$out\Clawdock.Screenshots.exe" @refs @sources (Join-Path $PSScriptRoot 'tools\Screenshots.cs')
+    & "$fw\csc.exe" /nologo /codepage:65001 /target:exe /main:AgyDock.Tools.Screenshots "/out:$out\AgyDock.Screenshots.exe" @refs @sources (Join-Path $PSScriptRoot 'tools\Screenshots.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Building the screenshot tool failed' }
-    # A running notch would sit on top of the shots, so it's stopped for them and started again.
-    $running = Get-Process Clawdock -ErrorAction SilentlyContinue | Select-Object -First 1
+    $running = Get-Process AgyDock -ErrorAction SilentlyContinue | Select-Object -First 1
     $path = if ($running) { $running.Path } else { $null }
     if ($running) { $running | Stop-Process -Force; Start-Sleep -Milliseconds 400 }
-    try { & "$out\Clawdock.Screenshots.exe" (Join-Path $PSScriptRoot 'docs\screenshots') }
+    try { & "$out\AgyDock.Screenshots.exe" (Join-Path $PSScriptRoot 'docs\screenshots') }
     finally { if ($path) { Start-Process $path -WorkingDirectory (Split-Path $path) } }
     return
 }
 
-# The app icon: the mascot (the same shape as TrayIcon.DrawMascot) in clay, pixel-sharp at each size.
+# The app icon: the Antigravity Arch mascot in official Antigravity colors.
 Add-Type -AssemblyName System.Drawing
-$body = '..##########..', '..##.####.##..', '##############', '##############', '..##########..', '..#.#....#.#..'
+$archMask = @(
+    '......####......',
+    '.....######.....',
+    '....########....',
+    '....########....',
+    '...##########...',
+    '...##########...',
+    '..############..',
+    '..############..',
+    '..###......###..',
+    '..##........##..',
+    '.###........###.',
+    '.##..........##.',
+    '##............##',
+    '#..............#'
+)
 $pngs = foreach ($size in 16, 24, 32, 48, 64, 128, 256) {
     $bmp = New-Object System.Drawing.Bitmap $size, $size
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $clay = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(0xD9, 0x77, 0x57))
-    $px = [Math]::Floor($size / 14)
-    $ox = [Math]::Floor(($size - 14 * $px) / 2); $oy = [Math]::Floor(($size - 12 * $px) / 2)
-    for ($r = 0; $r -lt 6; $r++) { for ($c = 0; $c -lt 14; $c++) {
-        if ($body[$r][$c] -eq '#') { $g.FillRectangle($clay, [int]($ox + $c * $px), [int]($oy + $r * 2 * $px), [int]$px, [int](2 * $px)) }
-    } }
+    $g.Clear([System.Drawing.Color]::Transparent)
+    $px = [Math]::Floor($size / 16)
+    if ($px -lt 1) { $px = 1 }
+    $ox = [Math]::Floor(($size - 16 * $px) / 2); $oy = [Math]::Floor(($size - 14 * $px) / 2)
+    for ($r = 0; $r -lt $archMask.Count; $r++) {
+        $row = $archMask[$r]
+        for ($c = 0; $c -lt 16; $c++) {
+            if ($row[$c] -ne '#') { continue }
+            $hex = if ($r -le 2) {
+                if ($c -lt 7) { 0xFBBC05 } elseif ($c -lt 10) { 0xF3852B } else { 0xEA4335 }
+            } elseif ($r -le 6 -and $c -lt 7) { 0x34A853 }
+            elseif ($r -le 6 -and $c -ge 9) { 0xC96783 }
+            elseif ($r -le 8 -and $c -lt 6) { 0x399DCA }
+            elseif ($r -le 8 -and $c -ge 10) { 0x7D8EC5 }
+            else { 0x3688FD }
+            $brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb((0xFF000000 -bor $hex)))
+            $g.FillRectangle($brush, [int]($ox + $c * $px), [int]($oy + $r * $px), [int]$px, [int]$px)
+            $brush.Dispose()
+        }
+    }
+    $eye = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(0xFF, 0x0B, 0x12, 0x20))
+    $g.FillRectangle($eye, [int]($ox + 5 * $px), [int]($oy + 5 * $px), [int]$px, [int](2 * $px))
+    $g.FillRectangle($eye, [int]($ox + 10 * $px), [int]($oy + 5 * $px), [int]$px, [int](2 * $px))
+    $eye.Dispose()
     $mem = New-Object IO.MemoryStream
     $bmp.Save($mem, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose(); $clay.Dispose(); $bmp.Dispose()
+    $g.Dispose(); $bmp.Dispose()
     , @($size, $mem.ToArray())
 }
-$icon = Join-Path $out 'Clawdock.ico'
+$icon = Join-Path $out 'AgyDock.ico'
 $w = New-Object IO.BinaryWriter ([IO.File]::Create($icon))
 $w.Write([int16]0); $w.Write([int16]1); $w.Write([int16]$pngs.Count)
 $offset = 6 + 16 * $pngs.Count
@@ -87,6 +119,6 @@ foreach ($p in $pngs) {
 foreach ($p in $pngs) { $w.Write([byte[]]$p[1]) }
 $w.Close()
 
-& "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /optimize "/win32icon:$icon" "/out:$out\Clawdock.exe" @refs @sources
+& "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /optimize "/win32icon:$icon" "/out:$out\AgyDock.exe" @refs @sources
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-Write-Host "Built $out\Clawdock.exe"
+Write-Host "Built $out\AgyDock.exe"

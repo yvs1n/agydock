@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Clawdock
+namespace AgyDock
 {
     // Quick voice: turning an answer into what is shown, and its card.
     partial class QuickVoice
@@ -29,6 +29,8 @@ namespace Clawdock
         static readonly Regex ProjectBlock = new Regex(@"<new-project\b([^>]*)>([\s\S]*?)</new-project>\s*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         static readonly Regex ProjectAttribute = new Regex(@"(\w+)\s*=\s*""([^""]*)""", RegexOptions.Compiled);
         static readonly Regex AskBlock = new Regex(@"<ask-session\s+id=""([^""]*)""\s*>([\s\S]*?)</ask-session>\s*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        internal static readonly Regex OpenChatBlock = new Regex(@"<open-chat\b([^>]*)(?:>([\s\S]*?)</open-chat>|/>)\s*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        internal static readonly Regex TypeChatBlock = new Regex(@"<type-chat\b([^>]*)>([\s\S]*?)</type-chat>\s*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         // The answer without its card. While a card is still arriving, it (and anything after it)
         // is held back, so its JSON is never shown or read aloud. Only ever grows as text arrives.
@@ -37,16 +39,24 @@ namespace Clawdock
             s = CardBlock.Replace(s ?? "", "");
             s = AskBlock.Replace(s, "");
             s = ProjectBlock.Replace(s, "");
+            s = OpenChatBlock.Replace(s, "");
+            s = TypeChatBlock.Replace(s, "");
             int ask = s.IndexOf("<ask-session", StringComparison.OrdinalIgnoreCase);
             if (ask >= 0) s = s.Substring(0, ask);
             int project = s.IndexOf("<new-project", StringComparison.OrdinalIgnoreCase);
             if (project >= 0) s = s.Substring(0, project);
+            int openChat = s.IndexOf("<open-chat", StringComparison.OrdinalIgnoreCase);
+            if (openChat >= 0) s = s.Substring(0, openChat);
+            int typeChat = s.IndexOf("<type-chat", StringComparison.OrdinalIgnoreCase);
+            if (typeChat >= 0) s = s.Substring(0, typeChat);
             int open = s.IndexOf("<card", StringComparison.OrdinalIgnoreCase);
             if (open >= 0) s = s.Substring(0, open);
             int lt = s.LastIndexOf('<');
             if (lt >= 0 && ("<card>".StartsWith(s.Substring(lt), StringComparison.OrdinalIgnoreCase)
                 || "<ask-session".StartsWith(s.Substring(lt), StringComparison.OrdinalIgnoreCase)
-                || "<new-project".StartsWith(s.Substring(lt), StringComparison.OrdinalIgnoreCase))) s = s.Substring(0, lt);
+                || "<new-project".StartsWith(s.Substring(lt), StringComparison.OrdinalIgnoreCase)
+                || "<open-chat".StartsWith(s.Substring(lt), StringComparison.OrdinalIgnoreCase)
+                || "<type-chat".StartsWith(s.Substring(lt), StringComparison.OrdinalIgnoreCase))) s = s.Substring(0, lt);
             return s;
         }
 

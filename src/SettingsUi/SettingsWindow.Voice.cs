@@ -9,7 +9,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Clawdock
+namespace AgyDock
 {
     // The voice and prompts page of the settings.
     partial class SettingsWindow
@@ -249,25 +249,25 @@ namespace Clawdock
 
             Page("voice", "Voice and prompts",
                 Card(
-                    Row("When I press the shortcut", VoiceLauncher.HasMicrophone() ? "A microphone is available." : "No microphone found right now, so voice choices open Claude's quick entry instead.",
-                        Combo(new[] { "quick", "Quick voice: answer on the notch", "voice-or-type", "Claude voice, or type without a mic", "voice", "Claude voice", "type", "Claude quick entry (Ctrl+Alt+Space)" }, s.VoiceMode, v => s.VoiceMode = v))),
-                Hint("Quick voice is push to talk: hold the shortcut while you speak (or press it and talk), and Claude's answer appears on the notch and is read aloud. Press again to cut it off. It runs Claude Code in the background, so you don't need the app open."),
+                    Row("When I press the shortcut", VoiceLauncher.HasMicrophone() ? "A microphone is available." : "No microphone found right now, so voice choices open Antigravity's new chat instead.",
+                        Combo(new[] { "quick", "Quick voice: answer on the notch", "voice", "Speak to start a new chat in Antigravity", "voice-or-type", "Speak to start a new chat in Antigravity (or type without a mic)", "type", "Open a new chat in Antigravity" }, s.VoiceMode, v => s.VoiceMode = v))),
+                Hint("Quick voice is push to talk: hold the shortcut while you speak (or press it and talk), and Antigravity's answer appears on the notch and is read aloud. Click the ↗ button on the notch at any time to continue that chat in the Antigravity app, or pick 'Speak to start a new chat in Antigravity' above to always start a new chat in the app."),
                 Section("Quick voice"),
                 Card(
                     Row("Speech recognition", "Built in runs Whisper on this PC: accurate, and nothing leaves your computer.",
                         Combo(new[] { "local", "Built in (Whisper)", "windows", "Windows speech recognition" }, s.QuickEngine, v => { s.QuickEngine = v; showEngineRows(); })),
                     localModelRow,
                     windowsSpeechRow,
-                    Row("What it can use", "With skills and connectors, anything beyond looking things up asks for your OK on the notch first. In Auto mode, Claude Code's safety checks decide instead, and it runs on Sonnet if Haiku is picked.",
+                    Row("What it can use", "With skills and connectors, anything beyond looking things up asks for your OK on the notch first. In Auto mode, Antigravity's safety checks decide instead.",
                         Combo(new[] { "web", "Web search only (fastest)", "full", "Skills and connectors, ask me", "auto", "Skills and connectors, Auto mode" }, s.QuickAccess, v => s.QuickAccess = v)),
                     Row("New projects folder", "Ask quick voice to start a new project and it's made here, after you press Allow.", ProjectsFolderBox(s)),
-                    Toggle("Start new projects in Auto mode", "Claude Code's safety checks decide what can run, rather than asking you each time. Otherwise they start in the Claude app's default mode.", s.NewProjectAuto, v => s.NewProjectAuto = v),
-                    Row("History", "VOICE_CHATS keeps one ongoing conversation in your Claude Code history, picked up each time.",
+                    Toggle("Start new projects in Auto mode", "Antigravity's safety checks decide what can run, rather than asking you each time. Otherwise they start in the Antigravity app's default mode.", s.NewProjectAuto, v => s.NewProjectAuto = v),
+                    Row("History", "VOICE_CHATS keeps one ongoing conversation in your Antigravity history, picked up each time.",
                         Combo(new[] { "private", "Private, not saved", "history", "One chat: VOICE_CHATS" }, s.QuickHistory, v => s.QuickHistory = v)),
-                    Row("Model", "Haiku answers fastest.",
-                        Combo(new[] { "haiku", "Haiku", "sonnet", "Sonnet", "opus", "Opus" }, s.QuickModel, v => s.QuickModel = v)),
+                    Row("Model", "Flash answers fastest.",
+                        Combo(new[] { "haiku", "Gemini 3.8 Flash (Fastest)", "sonnet", "Gemini 4 Hydrogen (Balanced)", "opus", "Gemini 4 Hydrogen High (Deep)" }, s.QuickModel, v => s.QuickModel = v)),
                     Toggle("Read answers aloud", "Otherwise answers only appear on the notch.", s.QuickSpeak, v => s.QuickSpeak = v),
-                    Toggle("Listen for my reply", "When Claude ends on a question, the mic opens by itself once it's read. It closes again if you say nothing.", s.QuickFollowUp, v => s.QuickFollowUp = v),
+                    Toggle("Listen for my reply", "When Antigravity ends on a question, the mic opens by itself once it's read. It closes again if you say nothing.", s.QuickFollowUp, v => s.QuickFollowUp = v),
                     Row("Reading voice", "Natural runs on this PC, so nothing leaves it. ElevenLabs sounds the most human, in the cloud with your own account.",
                         Combo(new[] { "natural", "Natural (KittenTTS)", "elevenlabs", "ElevenLabs", "windows", "Windows voice" }, s.QuickTts, v =>
                         {
@@ -281,7 +281,7 @@ namespace Clawdock
                     windowsVoiceRow,
                     Row("Speaking speed", null,
                         Combo(new[] { "-2", "Slower", "0", "Normal", "1", "A little faster", "3", "Fast" }, RateKey(s.QuickRate), v => s.QuickRate = int.Parse(v))),
-                    Row("How Claude answers", "Short, spoken-style answers. The rules are a skill in your Claude folder: edit them to change the style.", editVoice)));
+                    Row("How Antigravity answers", "Short, spoken-style answers. The rules are a skill in your Antigravity folder: edit them to change the style.", editVoice)));
         }
     }
 }
