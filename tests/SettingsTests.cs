@@ -1,6 +1,6 @@
 using System;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     // Never Load or Save here: those use your real settings file.
     static class SettingsTests
@@ -52,11 +52,11 @@ namespace Clawdock.Tests
             Check.Near(0.5, Fixed(x => x.EdgeOffset = double.NaN).EdgeOffset);
         }
 
-        public static void New_chat_link_must_open_claude()
+        public static void New_chat_link_must_open_antigravity()
         {
-            Check.Equal("claude://claude.ai/new", Fixed(x => x.NewChatLink = "https://evil.example").NewChatLink);
-            Check.Equal("claude://claude.ai/new", Fixed(x => x.NewChatLink = null).NewChatLink);
-            Check.Equal("claude://x", Fixed(x => x.NewChatLink = "claude://x").NewChatLink);
+            Check.Equal("antigravity://open", Fixed(x => x.NewChatLink = "https://evil.example").NewChatLink);
+            Check.Equal("antigravity://open", Fixed(x => x.NewChatLink = null).NewChatLink);
+            Check.Equal("antigravity://x", Fixed(x => x.NewChatLink = "antigravity://x").NewChatLink);
         }
 
         public static void Projects_folder_must_be_a_full_path()
@@ -95,6 +95,13 @@ namespace Clawdock.Tests
             Check.Equal(TimeSpan.Zero, new Settings { DismissFor = "return" }.DismissDuration);
             Check.Equal(TimeSpan.FromMinutes(15), new Settings { DismissFor = "15m" }.DismissDuration);
             Check.Equal(TimeSpan.FromHours(1), new Settings { DismissFor = "1h" }.DismissDuration);
+        }
+
+        public static void Mascot_defaults_to_antigravity_and_normalizes()
+        {
+            Check.Equal("antigravity", new Settings().Mascot);
+            Check.Equal("antigravity", Fixed(x => x.Mascot = "robot").Mascot);
+            Check.Equal("astronaut", Fixed(x => x.Mascot = "astronaut").Mascot);
         }
     }
 }

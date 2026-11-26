@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class ControllerTests
     {

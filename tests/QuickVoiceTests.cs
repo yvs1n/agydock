@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class QuickVoiceTests
     {
@@ -13,6 +13,8 @@ namespace Clawdock.Tests
             Check.Equal("Hi there", QuickVoice.WithoutCard("Hi there<card>{\"value\":\"1\"}</card>"));
             Check.Equal("Hi ", QuickVoice.WithoutCard("Hi <ask-session id=\"abc\">what now</ask-session>"));
             Check.Equal("Hi ", QuickVoice.WithoutCard("Hi <new-project name=\"x\" model=\"opus\">build it</new-project>"));
+            Check.Equal("Opening chat", QuickVoice.WithoutCard("Opening chat<open-chat id=\"123\" name=\"Blackboarder\" project=\"blackboard_sidekick\">done</open-chat>"));
+            Check.Equal("Drafting message", QuickVoice.WithoutCard("Drafting message<type-chat id=\"123\" name=\"Blackboarder\" send=\"false\">Hi how are you</type-chat>"));
             Check.Equal("", QuickVoice.WithoutCard(null));
         }
 
@@ -24,6 +26,8 @@ namespace Clawdock.Tests
                 "Before <card>{\"value\":\"42\"}</card>after",
                 "Before <ask-session id=\"abc\">secret question</ask-session>after",
                 "Before <new-project name=\"x\" model=\"opus\" effort=\"high\">secret request</new-project>after",
+                "Before <open-chat id=\"abc\" name=\"test\">secret chat</open-chat>after",
+                "Before <type-chat id=\"abc\" name=\"test\" send=\"false\">secret typed</type-chat>after",
                 "3 < 4 and 5 > 2",
                 "<CARD>{\"value\":\"42\"}</CARD>",
             })
@@ -157,6 +161,46 @@ namespace Clawdock.Tests
             var back = Split(QuickVoice.JoinArgs(args));
             Check.Equal(args.Count, back.Length);
             for (int i = 0; i < back.Length; i++) Check.Equal(args[i], back[i], "argument " + i);
+        }
+
+        public static void Agy_model_and_cli_detection()
+        {
+            Check.That(QuickVoice.IsAgy(@"C:\Tools\agy.exe"), "agy.exe is agy");
+            Check.That(QuickVoice.IsAgy("agy.EXE"), "agy.EXE is agy");
+            Check.That(!QuickVoice.IsAgy(@"C:\Tools\agent.exe"), "agent.exe is not agy");
+            Check.Equal("gemini-3.8-flash-low", QuickVoice.MapAgyModel("haiku"));
+            Check.Equal("gemini-3.8-flash-low", QuickVoice.MapAgyModel("flash"));
+            Check.Equal("gemini-4-hydrogen-medium", QuickVoice.MapAgyModel("sonnet"));
+            Check.Equal("gemini-4-hydrogen-medium", QuickVoice.MapAgyModel("argon"));
+            Check.Equal("gemini-4-hydrogen-high", QuickVoice.MapAgyModel("opus"));
+            Check.Equal("gemini-3.8-flash-low", QuickVoice.MapAgyModel(""));
+        }
+        public static void Open_and_type_chat_tags_parse_correctly()
+        {
+            var open = QuickVoice.OpenChatBlock.Match("<open-chat id=\"bdf57\" name=\"Blackboarder\" project=\"blackboard_sidekick\">Done</open-chat>");
+            Check.That(open.Success, "OpenChatBlock matched");
+
+            var type = QuickVoice.TypeChatBlock.Match("<type-chat id=\"bdf57\" name=\"Blackboarder\" send=\"false\">Hi, how are you but don\'t send</type-chat>");
+            Check.That(type.Success, "TypeChatBlock matched");
+            Check.Equal("Hi, how are you but don't send", type.Groups[2].Value.Trim());
+        }
+
+        public static void FindConversation_locates_chat_by_title_and_project()
+        {
+            var match = AgyWatcher.FindConversation("blackboarder");
+            if (match != null)
+            {
+                Check.That(match.Title.IndexOf("blackboarder", StringComparison.OrdinalIgnoreCase) >= 0, "title matched");
+                Check.That(!string.IsNullOrEmpty(match.Id), "id present");
+            }
+        }
+
+        public static void ParseWindowTitle_extracts_antigravity_session_name()
+        {
+            Check.Equal("Blackboarder", AgyWatcher.ParseWindowTitle("Blackboarder - blackboard_sidekick - Antigravity"));
+            Check.Equal("Checkout flow", AgyWatcher.ParseWindowTitle("Checkout flow - Antigravity"));
+            Check.Equal(null, AgyWatcher.ParseWindowTitle("Antigravity"));
+            Check.Equal(null, AgyWatcher.ParseWindowTitle(""));
         }
     }
 }

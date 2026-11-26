@@ -1,4 +1,4 @@
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class DefaultsTests
     {

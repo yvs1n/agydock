@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     // What has to keep working for an install made under the app's earlier name.
     static class RenameTests
@@ -12,15 +12,15 @@ namespace Clawdock.Tests
             Directory.CreateDirectory(dir);
             try
             {
-                string old = Path.Combine(dir, "C--Users-me-AppData-Local-ClaudeNotch-voice");
+                string old = Path.Combine(dir, "C--Users-me-AppData-Local-OldNotch-voice");
                 Directory.CreateDirectory(old);
                 File.WriteAllText(Path.Combine(old, "chat.jsonl"), "kept");
-                string mine = Path.Combine(dir, "C--Code-ClaudeNotch");
+                string mine = Path.Combine(dir, "C--Code-OldNotch");
                 Directory.CreateDirectory(mine);
 
-                Installer.MoveVoiceHistory(dir, "ClaudeNotch");
+                Installer.MoveVoiceHistory(dir, "OldNotch");
 
-                Check.Equal("kept", File.ReadAllText(Path.Combine(dir, "C--Users-me-AppData-Local-Clawdock-voice", "chat.jsonl")));
+                Check.Equal("kept", File.ReadAllText(Path.Combine(dir, "C--Users-me-AppData-Local-AgyDock-voice", "chat.jsonl")));
                 Check.That(!Directory.Exists(old), "the old folder is gone");
                 Check.That(Directory.Exists(mine), "other projects aren't touched");
             }
@@ -33,12 +33,12 @@ namespace Clawdock.Tests
             Directory.CreateDirectory(dir);
             try
             {
-                string old = Path.Combine(dir, "x-ClaudeNotch-voice"), now = Path.Combine(dir, "x-Clawdock-voice");
+                string old = Path.Combine(dir, "x-OldNotch-voice"), now = Path.Combine(dir, "x-AgyDock-voice");
                 Directory.CreateDirectory(old);
                 Directory.CreateDirectory(now);
                 File.WriteAllText(Path.Combine(now, "new.jsonl"), "new");
 
-                Installer.MoveVoiceHistory(dir, "ClaudeNotch");
+                Installer.MoveVoiceHistory(dir, "OldNotch");
 
                 Check.Equal("new", File.ReadAllText(Path.Combine(now, "new.jsonl")));
                 Check.That(Directory.Exists(old), "left where it was");

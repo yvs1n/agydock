@@ -1,7 +1,7 @@
 using System.IO;
 using System.Linq;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class SessionBriefTests
     {
@@ -18,7 +18,7 @@ namespace Clawdock.Tests
         }
 
         static string User(string text) { return "{'type':'user','cwd':'C:/work/repo','timestamp':'2026-01-01T10:00:00Z','message':{'content':'" + text + "'}}"; }
-        static string Assistant(string blocks) { return "{'type':'assistant','message':{'model':'claude-x','content':[" + blocks + "]}}"; }
+        static string Assistant(string blocks) { return "{'type':'assistant','message':{'model':'agent-x','content':[" + blocks + "]}}"; }
         static string Said(string text) { return Assistant("{'type':'text','text':'" + text + "'}"); }
         static string Tool(string id, string name, string input) { return Assistant("{'type':'tool_use','id':'" + id + "','name':'" + name + "','input':" + input + "}"); }
         static string Result(string id) { return "{'type':'user','message':{'content':[{'type':'tool_result','tool_use_id':'" + id + "'}]}}"; }
@@ -29,11 +29,11 @@ namespace Clawdock.Tests
             Check.Equal("first question", d.FirstAsked);
             Check.Equal("second question", d.Asked);
             Check.Equal("second answer", d.Said);
-            Check.Equal("claude-x", d.Model);
+            Check.Equal("agent-x", d.Model);
             Check.Equal("C:/work/repo", d.Cwd);
             Check.Equal(4, d.Events.Count);
             Check.Equal("You", d.Events[0].Who);
-            Check.Equal("Claude", d.Events[1].Who);
+            Check.Equal("Antigravity", d.Events[1].Who);
             Check.Equal("thinking", d.Now);
         }
 
@@ -114,7 +114,7 @@ namespace Clawdock.Tests
         {
             Check.Equal("repo", SessionBrief.Project(@"C:\work\repo"));
             Check.Equal("repo", SessionBrief.Project("C:/work/repo/"));
-            Check.Equal("repo", SessionBrief.Project(@"C:\work\repo\.claude\worktrees\brave-fox"));
+            Check.Equal("repo", SessionBrief.Project(@"C:\work\repo\.agent\worktrees\brave-fox"));
             Check.Equal("", SessionBrief.Project(""));
             Check.Equal("", SessionBrief.Project(null));
         }
@@ -124,6 +124,58 @@ namespace Clawdock.Tests
             Check.Equal("a b", SessionBrief.Short(" a \n\t b ", 10));
             Check.Equal("abc…", SessionBrief.Short("abcdef", 3));
             Check.Equal("", SessionBrief.Short(null, 3));
+        }
+
+        public static void Reads_antigravity_conversation()
+        {
+            var d = Read(10,
+                "{'type':'USER_INPUT','created_at':'2026-11-05T07:46:35Z','content':'Hello Antigravity'}",
+                "{'type':'PLANNER_RESPONSE','created_at':'2026-11-05T07:46:36Z','content':'Hello User!','tool_calls':[{'name':'run_command','args':{'CommandLine':'dir','toolSummary':'List files'}}]}");
+            Check.Equal("Hello Antigravity", d.FirstAsked);
+            Check.Equal("Hello Antigravity", d.Asked);
+            Check.Equal("Hello User!", d.Said);
+            Check.Equal("Gemini", d.Model);
+            Check.Equal(2, d.Events.Count);
+            Check.Equal("You", d.Events[0].Who);
+            Check.Equal("Antigravity", d.Events[1].Who);
+            Check.Equal("running run_command (List files)", d.Now);
+        }
+
+        public static void Antigravity_tool_completion_with_generic()
+        {
+            var d = Read(10,
+                "{'type':'USER_INPUT','content':'Do something'}",
+                "{'type':'PLANNER_RESPONSE','tool_calls':[{'name':'run_command','args':{'CommandLine':'git status'}}]}",
+                "{'type':'GENERIC','created_at':'2026-11-05T07:46:37Z'}");
+            Check.Equal("thinking", d.Now);
+        }
+
+        public static void Antigravity_strips_context_summary()
+        {
+            var d = Read(10, "{'type':'USER_INPUT','content':'<CONTEXT_SUMMARY>old context</CONTEXT_SUMMARY>What is the status?'}");
+            Check.Equal("What is the status?", d.Asked);
+        }
+
+        public static void SessionScanner_parses_workspace_uris()
+        {
+            Check.Equal(@"c:\Users\yassi\Projects\AgyDock", SessionScanner.CwdFromWorkspaceUris("[\"file:///c%3A/Users/yassi/Projects/AgyDock\"]"));
+        }
+
+        public static void SessionScanner_scans_real_db_if_present()
+        {
+            var scanner = new SessionScanner();
+            var list = scanner.Latest;
+            Check.That(list != null, "scanner list should not be null");
+        }
+
+        public static void SessionActivity_maps_antigravity_tools()
+        {
+            Check.Equal(MascotMood.Searching, SessionActivity.ForTool("search_web"));
+            Check.Equal(MascotMood.Searching, SessionActivity.ForTool("search_marketplace"));
+            Check.Equal(MascotMood.Reading, SessionActivity.ForTool("read_file"));
+            Check.Equal(MascotMood.Reading, SessionActivity.ForTool("list_resources"));
+            Check.Equal(MascotMood.Question, SessionActivity.ForTool("ask_question"));
+            Check.Equal(MascotMood.Working, SessionActivity.ForTool("run_command"));
         }
     }
 }

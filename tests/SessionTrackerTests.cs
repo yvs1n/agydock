@@ -1,6 +1,6 @@
 using System;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class SessionTrackerTests
     {

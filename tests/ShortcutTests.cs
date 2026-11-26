@@ -1,18 +1,20 @@
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class ShortcutTests
     {
         const int Alt = 1, Ctrl = 2, Shift = 4, Win = 8;
-        const int F9 = 0x78, F24 = 0x87, K = 0x4B, Space = 0x20;
+        const int F9 = 0x78, F24 = 0x87, K = 0x4B, Space = 0x20, Esc = 0x1B;
 
-        public static void A_shortcut_needs_a_modifier_or_a_function_key()
+        public static void A_shortcut_can_be_a_single_key_or_a_combination()
         {
             Check.That(Hotkeys.CanUse(Ctrl | Shift, Space), "Ctrl + Shift + Space");
             Check.That(Hotkeys.CanUse(Win, K), "Win + K");
             Check.That(Hotkeys.CanUse(0, F9), "F9 by itself");
             Check.That(Hotkeys.CanUse(0, F24), "F24 by itself");
-            Check.That(!Hotkeys.CanUse(0, K), "K by itself");
-            Check.That(!Hotkeys.CanUse(0, Space), "Space by itself");
+            Check.That(Hotkeys.CanUse(0, K), "K by itself");
+            Check.That(Hotkeys.CanUse(0, Space), "Space by itself");
+            Check.That(!Hotkeys.CanUse(0, Esc), "Esc is reserved for cancel");
+            Check.That(!Hotkeys.CanUse(0, 0), "0 is not a key");
         }
 
         public static void The_modifier_keys_only_count_as_modifiers()
@@ -32,6 +34,7 @@ namespace Clawdock.Tests
             Check.Equal("Ctrl + Alt + Shift + Win + ", Hotkeys.DescribeModifiers(Alt | Ctrl | Shift | Win));
             Check.Equal("Ctrl + Shift + K", Hotkeys.Describe(Ctrl | Shift, K));
             Check.Equal("F9", Hotkeys.Describe(0, F9));
+            Check.Equal("K", Hotkeys.Describe(0, K));
         }
     }
 }

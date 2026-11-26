@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace Clawdock.Tests
+namespace AgyDock.Tests
 {
     static class AnswerLinksTests
     {
@@ -27,7 +27,7 @@ namespace Clawdock.Tests
 
         public static void Only_web_links_can_open()
         {
-            foreach (string bad in new[] { "file:///C:/Windows/System32/calc.exe", "javascript:alert(1)", "C:\\Windows\\System32\\calc.exe", "ms-settings:privacy", "claude://claude.ai/new", "", null })
+            foreach (string bad in new[] { "file:///C:/Windows/System32/calc.exe", "javascript:alert(1)", "C:\\Windows\\System32\\calc.exe", "ms-settings:privacy", "agent://agent.ai/new", "", null })
                 Check.Equal(null, AnswerLinks.SafeUrl(bad), bad ?? "null");
             Check.Equal("run this", Show("[run this](file:///C:/x.exe)"));
 
