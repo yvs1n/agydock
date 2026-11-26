@@ -118,9 +118,9 @@ namespace AgyDock
         {
             if (string.IsNullOrEmpty(tool)) return MascotMood.Working;
             string lower = tool.ToLowerInvariant();
-            if (lower.Contains("search") || lower.Contains("fetch") || lower.Contains("marketplace") || lower.Contains("browse"))
+            if (lower.Contains("search") || lower.Contains("fetch") || lower.Contains("marketplace") || lower.Contains("browse") || lower.Contains("find"))
                 return MascotMood.Searching;
-            if (lower.Contains("read") || lower.Contains("glob") || lower.Contains("grep") || lower.Contains("list") || lower.Contains("resource"))
+            if (lower.Contains("read") || lower.Contains("view") || lower.Contains("glob") || lower.Contains("grep") || lower.Contains("list") || lower.Contains("resource"))
                 return MascotMood.Reading;
             if (lower.Contains("question") || lower.Contains("ask"))
                 return MascotMood.Question;

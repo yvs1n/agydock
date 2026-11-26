@@ -365,7 +365,11 @@ namespace AgyDock
                         {
                             ui.BeginInvoke(new Action(() => OnText(delta)));
                         }
-                        else if (!string.IsNullOrEmpty(stepType) && stepType != "agent_response" && stepType != "thinking")
+                        else if (stepType == "thinking")
+                        {
+                            ui.BeginInvoke(new Action(() => { ThinkingMood = MascotMood.Thinking; OnStatus(""); }));
+                        }
+                        else if (!string.IsNullOrEmpty(stepType) && stepType != "agent_response")
                         {
                             ui.BeginInvoke(new Action(() => { ThinkingMood = SessionActivity.ForTool(stepType); OnStatus(ToolStatus(stepType)); }));
                         }
@@ -444,10 +448,10 @@ namespace AgyDock
 
         static string ToolStatus(string tool)
         {
-            if (tool == "WebFetch" || tool == "web_fetch") return "Reading a page…";
-            if (tool == "WebSearch" || tool == "web_search" || tool == "search_web") return "Searching the web…";
+            if (tool == "WebFetch" || tool == "web_fetch" || tool == "read_url_content") return "Reading a page…";
+            if (tool == "WebSearch" || tool == "web_search" || tool == "search_web" || tool == "find_by_name") return "Searching the web…";
             if (tool == "Skill" || tool == "search_marketplace") return "Checking skills…";
-            if (tool == "Read" || tool == "Glob" || tool == "Grep" || tool == "LS" || tool == "read_file" || tool == "list_resources") return "Reading your files…";
+            if (tool == "Read" || tool == "Glob" || tool == "Grep" || tool == "LS" || tool == "read_file" || tool == "view_file" || tool == "view_file_outline" || tool == "view_code_item" || tool == "grep_search" || tool == "list_dir" || tool == "list_resources") return "Reading your files…";
             if (tool != null && tool.StartsWith("mcp__")) return "Using a connector…";
             return "Working on it…";
         }

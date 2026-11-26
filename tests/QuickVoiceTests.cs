@@ -202,5 +202,14 @@ namespace AgyDock.Tests
             Check.Equal(null, AgyWatcher.ParseWindowTitle("Antigravity"));
             Check.Equal(null, AgyWatcher.ParseWindowTitle(""));
         }
+
+        public static void ForTool_maps_antigravity_tools_to_moods()
+        {
+            Check.Equal(MascotMood.Reading, SessionActivity.ForTool("view_file"));
+            Check.Equal(MascotMood.Reading, SessionActivity.ForTool("read_file"));
+            Check.Equal(MascotMood.Searching, SessionActivity.ForTool("find_by_name"));
+            Check.Equal(MascotMood.Searching, SessionActivity.ForTool("search_web"));
+            Check.Equal(MascotMood.Working, SessionActivity.ForTool("run_command"));
+        }
     }
 }
