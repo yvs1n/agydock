@@ -5,6 +5,8 @@ when it's released.
 
 ## Unreleased
 
+## 0.1.0 - 2026-11-26
+
 ### App
 
 - **AgyDock for Google Antigravity.** Native Windows companion notch for Google Antigravity (`Antigravity.exe`) and the `agy` CLI, styled with the Antigravity Design System (ADS 2.4).
